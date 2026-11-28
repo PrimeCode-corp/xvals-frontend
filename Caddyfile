@@ -7,7 +7,8 @@
 # - Lo demás (index.html y las rutas /i/<token>): `no-cache`, el navegador revalida con el ETag y
 #   cada despliegue nuevo se ve al instante.
 #
-# Sin variables de plantilla ({{…}}) a propósito: la build queda en /app/dist.
+# Railpack pasa este archivo por text/template de Go: no escribir dobles llaves en ningún lado, ni
+# en comentarios, o falla la build. La ruta va fija: la build queda en /app/dist.
 
 {
 	admin off

@@ -52,6 +52,6 @@ Sections share helpers across folders (e.g. `confirmar` imports `useEnPantalla`,
 
 `LibroCuento` lazily imports `html-to-image` to let guests download the invitation as a PNG.
 
-**Deployment**: Railway builds `master` with Railpack, which serves `dist/` with Caddy using the root `Caddyfile` instead of its default (the build lands in `/app/dist`). Hashed `/assets/*` get `Cache-Control: public, max-age=31536000, immutable`; everything else gets `no-cache`. Don't use Railpack template variables (`{{…}}`) there.
+**Deployment**: Railway builds `master` with Railpack, which serves `dist/` with Caddy using the root `Caddyfile` instead of its default (the build lands in `/app/dist`). Hashed `/assets/*` get `Cache-Control: public, max-age=31536000, immutable`; everything else gets `no-cache`. Railpack runs that file through Go `text/template`, so it must contain no double braces at all, not even in comments, or the build fails at "Railpack failed to prepare the build".
 
 Source art (large `.png` files in subfolders like `assets/hero/pajaros/`) is kept alongside the optimized `.webp` files actually imported by the app.
