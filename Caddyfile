@@ -42,11 +42,19 @@
 	@revalidar not path /assets/*
 	header @revalidar Cache-Control "no-cache"
 
+	# Un asset que no existe (p. ej. el HTML de un despliegue pide un hash que este servidor aún no
+	# tiene) es un 404 que no se guarda. Antes caía en index.html y el navegador guardaba ese HTML
+	# como si fuera la imagen: se veía rota hasta borrar la caché.
+	@faltante {
+		path /assets/*
+		not file
+	}
+	header @faltante Cache-Control "no-store"
+
 	root * /app/dist
 
 	file_server {
-		hide .git
-		hide .env*
+		hide .git .env*
 	}
 
 	encode {
@@ -54,6 +62,11 @@
 		zstd
 	}
 
-	# SPA: lo que no es un archivo cae en index.html (las rutas /i/<token>).
-	try_files {path} {path}.html {path}/index.html /index.html
+	# SPA: lo que no es un archivo cae en index.html (las rutas /i/<token>), salvo dentro de /assets/.
+	# (Es lo que hace try_files, que no admite condición.)
+	@spa {
+		not path /assets/*
+		file {path} {path}.html {path}/index.html /index.html
+	}
+	rewrite @spa {file_match.relative}
 }
