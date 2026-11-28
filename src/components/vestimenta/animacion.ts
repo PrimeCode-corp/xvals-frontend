@@ -38,6 +38,25 @@ export function useVisto<T extends Element>() {
   return [ref, visto] as const
 }
 
+/**
+ * Pausa las animaciones de un elemento y de todo lo que tiene dentro mientras no está en pantalla
+ * (atributo `data-pausa`, regla en index.css). Fuera de pantalla el navegador no delega estas animaciones
+ * a la tarjeta gráfica: las calcula en cada cuadro y, en celulares lentos (p. ej. el visor de
+ * WhatsApp), la página se traba aunque no se vean. Solo para decoración en bucle (nubes, ramos,
+ * destellos, mariposas): lo que va sincronizado con sonidos (prendas, sellos, la intro) no se pausa.
+ */
+export function usePausaFueraDePantalla<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => el.toggleAttribute('data-pausa', !e.isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return ref
+}
+
 /** Si la sección está en pantalla ahora mismo (para no sonar cuando no se ve). */
 export function useEnPantalla(ref: RefObject<HTMLElement | null>) {
   const enPantalla = useRef(false)

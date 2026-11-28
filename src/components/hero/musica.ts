@@ -16,7 +16,7 @@ import { audioMaestro } from './sonidos';
 const MARGEN = 0.5;
 /** Duración exacta del bucle: 530 846 muestras a 44.1 kHz. */
 const BUCLE = 530846 / 44100;
-const VOLUMEN_MUSICA = 1;
+const VOLUMEN_MUSICA = 0.8;
 const FUNDIDO_ENTRADA = 0; // s
 /** Del llamado a `iniciarMusica()` al primer sonido. */
 export const ADELANTO_MUSICA = 0; // s

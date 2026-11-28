@@ -8,6 +8,7 @@ import { nombreInvitado } from '../../invitacion'
 import { useInvitado } from '../../store/invitado'
 import { img } from '../hero/assets'
 import { conf } from './assets'
+import { Brillo } from '../hero/Decor'
 
 /** Verificación vigente: el permiso para responder y los datos completos del invitado. */
 export type Verificacion = VerificacionApi & { vence: number; /** Por dónde se verificó (y se envía la confirmación). */ canal: Canal }
@@ -315,7 +316,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
               {canales.length > 0 && (
-                <button type="button" onClick={() => void pedirCodigo()} disabled={!canal || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60">
+                <button type="button" onClick={() => void pedirCodigo()} disabled={!canal || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
                   {cargando ? 'Enviando…' : 'Enviar código'}
                 </button>
               )}
@@ -351,7 +352,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={() => { setPaso('canal'); setError(null) }} className={BOTON_SECUNDARIO}>Atrás</button>
-              <button type="button" onClick={() => void verificar()} disabled={!/^\d{6}$/.test(otp) || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60">
+              <button type="button" onClick={() => void verificar()} disabled={!/^\d{6}$/.test(otp) || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
                 {cargando ? 'Verificando…' : 'Verificar'}
               </button>
             </div>
@@ -386,7 +387,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
-              <button type="button" onClick={() => onConfirmar(verificacion.token)} className="xf-btn h-11! px-6! text-[12px]!">
+              <button type="button" onClick={() => onConfirmar(verificacion.token)} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
                 <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z" fill="currentColor" /></svg>
                 {asistencia === 'si' ? 'Sí, confirmo' : 'No podré asistir'}
               </button>

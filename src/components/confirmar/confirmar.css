@@ -55,7 +55,9 @@ fieldset > .xf-aviso{left:212px}
 .xf-ok > span:not(.xf-aviso) svg{opacity:0;transition:opacity .15s}.xf-ok input:checked + span{background:#C2577F}.xf-ok input:checked + span svg{opacity:1}
 
 /* Enviar */
-.xf-btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 32px;border:0;border-radius:999px;cursor:pointer;font-family:'Cinzel',serif;font-weight:700;font-size:15px;letter-spacing:.14em;color:#fff;background:linear-gradient(90deg,#B4446F,#D46A93,#B4446F);background-size:220% 100%;box-shadow:0 10px 22px rgba(158,53,97,.35),inset 0 0 0 2px rgba(255,255,255,.35);animation:hShine 4s linear infinite}
+.xf-btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 32px;border:0;border-radius:999px;cursor:pointer;font-family:'Cinzel',serif;font-weight:700;font-size:15px;letter-spacing:.14em;color:#fff;background:linear-gradient(90deg,#B4446F,#D46A93,#B4446F);background-size:220% 100%;box-shadow:0 10px 22px rgba(158,53,97,.35),inset 0 0 0 2px rgba(255,255,255,.35);position:relative;overflow:hidden;isolation:isolate}
+/* Su reflejo es <Brillo /> (vea .brillo-luz en hero.css), con la duración de --brillo-dur. */
+.xf-btn{--brillo-dur:4s}
 .xf-btn:hover{filter:brightness(1.06)}
 .xf-btn:focus-visible{outline:2px solid #8E2A55;outline-offset:4px}
 .xf-btn:disabled{cursor:wait;filter:saturate(.7)}

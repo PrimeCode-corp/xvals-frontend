@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { img } from '../hero/assets'
 import { conf } from './assets'
+import { Brillo } from '../hero/Decor'
 
 /** Edad desde la que el invitado puede autorizar por sí mismo el uso de sus datos. */
 export const EDAD_AUTORIZA = 14
@@ -152,7 +153,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
             Cancelar
           </button>
-          <button type="button" onClick={guardar} className="xf-btn h-11! px-6! text-[12px]!">Guardar autorización</button>
+          <button type="button" onClick={guardar} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />Guardar autorización</button>
         </div>
       </div>
     </div>,

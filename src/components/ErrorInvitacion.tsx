@@ -1,6 +1,6 @@
 import { QUINCEANERA, SOPORTE } from '../datos'
 import type { EstadoInvitado } from '../invitacion'
-import { Destello, SimbolosSvg } from './hero/Decor'
+import { Brillo, Destello, SimbolosSvg } from './hero/Decor'
 import { img } from './hero/assets'
 import './hero/hero.css'
 import './confirmar/confirmar.css'
@@ -78,7 +78,7 @@ export function ErrorInvitacion({ motivo }: { motivo: Motivo }) {
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {motivo === 'error' && (
-            <button type="button" onClick={() => window.location.reload()} className="xf-btn h-11! px-6! text-[12px]!">
+            <button type="button" onClick={() => window.location.reload()} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
               Intentar de nuevo
             </button>
           )}

@@ -21,7 +21,16 @@
 @keyframes hFlyR4{0%{left:1%;top:53%}20%{left:31%;top:47%}40%{left:27%;top:41%}60%{left:28%;top:45%}80%{left:9%;top:57%}100%{left:1%;top:53%}}
 @keyframes hFlyR5{0%{left:67%;top:77%}20%{left:85%;top:77%}40%{left:77%;top:73%}60%{left:84%;top:75%}80%{left:54%;top:90%}100%{left:67%;top:77%}}
 @keyframes hTilt{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
-@keyframes hShine{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+/*
+ * Reflejo que recorre un botón: una franja clara que se desliza con transform (la mueve la tarjeta
+ * gráfica, sin repintar), entre el fondo y el texto. Reemplaza al degradado animado con
+ * background-position, que repintaba cada cuadro y en celulares lentos trababa la página.
+ * Duración en --brillo-dur. Va con <Brillo /> (Decor.tsx) dentro del botón.
+ */
+.brillo{position:relative;overflow:hidden;isolation:isolate}
+/* El reflejo es un elemento real (<Brillo />): en un ::before el navegador no delega la animación. */
+.brillo-luz{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,226,237,.5) 50%,transparent 70%);animation:brilloPasa var(--brillo-dur,5s) linear infinite}
+@keyframes brilloPasa{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes hPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 @keyframes hEmerge{0%{clip-path:inset(0 0 0 100%);opacity:0}15%{opacity:1}100%{clip-path:inset(0 0 0 0);opacity:1}}
 @keyframes hPuff{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
@@ -32,7 +41,7 @@
 /* Ardilla (mira hacia el vestido): oculta tras el costado de la falda → asoma la cara → se asusta y se esconde →
    sale en diagonal suave y queda junto a la falda (el vestido va por delante). */
 @keyframes ardillaAsoma{0%,6%{transform:translate(-6.4cqh,1.4cqh)}6%{animation-timing-function:cubic-bezier(.3,.8,.4,1)}24%{transform:translate(-1cqh,0.3cqh) rotate(5deg)}31%{transform:translate(-0.9cqh,0.25cqh) rotate(-4deg)}37%{transform:translate(-0.9cqh,0.25cqh) rotate(0deg);animation-timing-function:ease-out}40%{transform:translate(-0.6cqh,0.1cqh) scale(1.06);animation-timing-function:cubic-bezier(.55,0,.9,.45)}47%{transform:translate(-6.4cqh,1.4cqh)}68%{transform:translate(-6.4cqh,1.4cqh);animation-timing-function:cubic-bezier(.2,.9,.3,1.3)}90%,100%{transform:none}}
-@keyframes ardillaParpadeo{0%,78%{background-position:0 0}81%{background-position:50% 0}84%{background-position:100% 0}88%{background-position:50% 0}91%,100%{background-position:0 0}}
+@keyframes ardillaParpadeo{0%,78%{transform:translateX(0)}81%{transform:translateX(-33.3333%)}84%{transform:translateX(-66.6667%)}88%{transform:translateX(-33.3333%)}91%,100%{transform:translateX(0)}}
 @keyframes pFlap{from{background-position:0 0}to{background-position:100% 0}}
 @keyframes pHover{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
 @keyframes hCorner{from{opacity:0;transform:translate(var(--ex),var(--ey)) scale(.88)}to{opacity:1;transform:none}}

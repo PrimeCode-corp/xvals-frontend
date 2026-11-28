@@ -29,3 +29,11 @@
     color: #6B1838;
   }
 }
+
+/* Decoración fuera de pantalla: animaciones en pausa (vea usePausaFueraDePantalla en vestimenta/animacion.ts). */
+[data-pausa],
+[data-pausa] *,
+[data-pausa] *::before,
+[data-pausa] *::after {
+  animation-play-state: paused !important;
+}

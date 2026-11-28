@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { img } from '../hero/assets'
-import { Destello, Mariposa } from '../hero/Decor'
+import { Brillo, Destello, Mariposa } from '../hero/Decor'
 import '../hero/hero.css'
 import { candado, carruaje, centelleo, desenrollar, polvoDeHada, respuestaEnviada, rosasVuelan } from '../hero/sonidos'
-import { useEnPantalla, useVisto, VUELOS_DER, VUELOS_IZQ, type Vuelo } from '../vestimenta/animacion'
+import { useEnPantalla, usePausaFueraDePantalla, useVisto, VUELOS_DER, VUELOS_IZQ, type Vuelo } from '../vestimenta/animacion'
 import '../vestimenta/vestimenta.css'
 import { conf } from './assets'
 import { Ficha, ModalConfirmarEnvio, Renglon, type Verificacion } from './ConfirmarEnvio'
@@ -204,8 +204,9 @@ function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) 
 
 /** Fondo: luz, arco, nubes, ramos, mariposas y destellos. */
 function Decoracion({ movil }: { movil: boolean }) {
+  const pausa = usePausaFueraDePantalla<HTMLDivElement>()
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <div ref={pausa} aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Viñeteado: se desvanece arriba para empatar con el borde inferior de la sección anterior */}
       <div className="absolute inset-0"
         style={{
@@ -371,7 +372,7 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConf
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
             Volver
           </button>
-          <button type="button" onClick={() => onConfirmar(mensaje.trim())} className="xf-btn h-11! px-6! text-[12px]!">
+          <button type="button" onClick={() => onConfirmar(mensaje.trim())} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
             No podré asistir
           </button>
         </div>
@@ -724,7 +725,7 @@ function Formulario() {
           {respondida === 'no' ? (
             <div className="mt-2 flex flex-col items-center gap-1.5">
               <button type="button" onClick={siPodreAsistir} disabled={estado === 'enviando'}
-                className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60">
+                className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
                 <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
                 {estado === 'enviando' ? 'Enviando…' : '¡Sí podré asistir!'}
               </button>
@@ -920,7 +921,7 @@ function Formulario() {
                   </label>
                 )}
                 <div className="relative mt-1 text-center">
-                  <button ref={boton} type="submit" className="xf-btn" disabled={estado === 'enviando'}>
+                  <button ref={boton} type="submit" className="xf-btn" disabled={estado === 'enviando'}><Brillo />
                     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
                     {estado === 'enviando' ? 'Enviando…' : 'Enviar respuesta'}
                   </button>
@@ -1061,8 +1062,9 @@ function Evento() {
           <Dato tam={17} icono={<><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></>}>{EVENTO.lugar} · {EVENTO.ciudad}</Dato>
         </div>
         <a href={EVENTO.mapa} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.preventDefault(); setVerMapa(true) }}
-          className="mt-3 inline-flex h-[34px] items-center gap-[7px] rounded-full px-4 font-cinzel text-[11px] font-bold tracking-[.12em] text-white no-underline shadow-[0_6px_14px_rgba(158,53,97,0.3),inset_0_0_0_1.5px_rgba(255,255,255,0.35)] hover:text-white"
-          style={{ background: 'linear-gradient(90deg,#B4446F,#D46A93,#B4446F)', backgroundSize: '220% 100%', animation: 'hShine 4s linear infinite' }}>
+          className="brillo mt-3 inline-flex h-[34px] items-center gap-[7px] rounded-full px-4 font-cinzel text-[11px] font-bold tracking-[.12em] text-white no-underline shadow-[0_6px_14px_rgba(158,53,97,0.3),inset_0_0_0_1.5px_rgba(255,255,255,0.35)] hover:text-white"
+          style={{ background: 'linear-gradient(90deg,#B4446F,#D46A93,#B4446F)', backgroundSize: '220% 100%', '--brillo-dur': '4s' } as CSSProperties}>
+          <Brillo />
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" strokeWidth="1.9"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg>
           <span className="-mr-[.12em]">Ubicación</span>
         </a>

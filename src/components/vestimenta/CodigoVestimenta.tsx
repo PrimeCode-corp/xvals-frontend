@@ -8,7 +8,7 @@ import '../hero/hero.css'
 import { alfiler, campanitaBoton, centelleo, cinta, crecerRaiz, desplegarTendal, golpeSello, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
 import { vest } from './assets'
 import './vestimenta.css'
-import { useEnPantalla, useVisto, type Vuelo } from './animacion'
+import { useEnPantalla, usePausaFueraDePantalla, useVisto, type Vuelo } from './animacion'
 import { EVENTO } from '../../datos'
 
 /*
@@ -267,8 +267,9 @@ function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) 
 /** Fondo: luz, arco, raíces, nubes, ramos, mariposas y destellos. */
 function Decoracion({ visto, amplio }: { visto: boolean; amplio: boolean }) {
   const conMariposas = useAnchoMinimo(ANCHO_MARIPOSAS)
+  const pausa = usePausaFueraDePantalla<HTMLDivElement>()
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <div ref={pausa} aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Viñeteado: se desvanece arriba y abajo para empatar con el hero y con la sección de confirmación */}
       <div className="absolute inset-0"
         style={{
@@ -393,8 +394,9 @@ function Petalo({ tam, color }: { tam: number; color: string }) {
   )
 }
 function Petalos() {
+  const pausa = usePausaFueraDePantalla<HTMLDivElement>()
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <div ref={pausa} aria-hidden="true" className="pointer-events-none absolute inset-0">
       <svg width="0" height="0" className="absolute">
         <defs>
           <radialGradient id="vPetaloLuz" cx="0.35" cy="0.25" r="0.8">

@@ -12,6 +12,7 @@ import './hero.css';
 import { BotonConfirmar } from './BotonConfirmar';
 import { BotonSonido } from './BotonSonido';
 import { useAnchoMinimo } from './pantalla';
+import { usePausaFueraDePantalla } from '../vestimenta/animacion';
 import { detenerMusica, iniciarMusica } from './musica';
 import { campanitaBoton, detenerPajaros, iniciarPajaros } from './sonidos';
 import { QUINCEANERA } from '../../datos';
@@ -568,6 +569,7 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
   // El botón aparece poco antes de que termine la animación del libro
   // (al abrirse, la tapa gira y el contenido entra durante ~3 s).
   const amplio = useAnchoMinimo(ANCHO_AMPLIO);
+  const pausaDecoracion = usePausaFueraDePantalla<HTMLDivElement>();
   const [libroAbierto, setLibroAbierto] = useState(false);
   const [mostrarBoton, setMostrarBoton] = useState(false);
   const handleAbierto = useCallback(() => setLibroAbierto(true), []);
@@ -686,8 +688,9 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
           } as CSSProperties
         }
       >
-        {/* Decoración de fondo */}
+        {/* Decoración de fondo (en pausa cuando el hero no se ve: vea usePausaFueraDePantalla) */}
         <div
+          ref={pausaDecoracion}
           aria-hidden='true'
           className='pointer-events-none absolute inset-0 overflow-hidden'
         >

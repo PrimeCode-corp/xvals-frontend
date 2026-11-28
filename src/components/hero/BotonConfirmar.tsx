@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react'
 import { img } from './assets'
 import { desplazarA } from './desplazar'
+import { Brillo } from './Decor'
 
 const REVELAR_FLORA = 'hReveal 1.8s cubic-bezier(0.3, 0.7, 0.2, 1) 0.35s both'
 
@@ -35,13 +36,16 @@ export function BotonConfirmar({ visible, destino, paso, className = '', grande 
       <a
         href={`#${destino}`}
         onClick={ir}
-        className={`relative z-1 inline-flex items-center gap-2 rounded-full border-2 border-[#F7CFDB] px-6 font-cinzel text-[13px] font-semibold whitespace-nowrap text-white no-underline hover:text-white ${grande ? 'min-h-11 tracking-[2px] shadow-[0_8px_20px_rgba(158,46,88,0.34),0_0_0_4px_rgba(255,255,255,0.4)]' : 'min-h-10 tracking-[1.8px] shadow-[0_7px_18px_rgba(158,46,88,0.34),0_0_0_3.5px_rgba(255,255,255,0.4)]'}`}
+        className={`brillo z-1 inline-flex items-center gap-2 rounded-full border-2 border-[#F7CFDB] px-6 font-cinzel text-[13px] font-semibold whitespace-nowrap text-white no-underline hover:text-white ${grande ? 'min-h-11 tracking-[2px] shadow-[0_8px_20px_rgba(158,46,88,0.34),0_0_0_4px_rgba(255,255,255,0.4)]' : 'min-h-10 tracking-[1.8px] shadow-[0_7px_18px_rgba(158,46,88,0.34),0_0_0_3.5px_rgba(255,255,255,0.4)]'}`}
         style={{
           background: 'linear-gradient(100deg, #9E2E58 0%, #C74F7A 30%, #E585A8 45%, #C74F7A 60%, #9E2E58 100%)',
           backgroundSize: '220% auto',
-          animation: 'hShine 5s linear infinite, hPulse 2.6s ease-in-out 3s infinite',
+          // Oculto (visibility: hidden) el navegador no puede delegar la animación a la tarjeta gráfica y
+          // la calcula en cada cuadro: solo late (y brilla) cuando se ve.
+          animation: visible ? 'hPulse 2.6s ease-in-out 3s infinite' : 'none',
         }}
       >
+        {visible && <Brillo />}
         <svg viewBox="0 0 24 24" aria-hidden="true" className={grande ? 'size-4' : 'size-[15px]'} fill="#FFFFFF">
           <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.5 1.2 4.3 2.5.8-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />
         </svg>

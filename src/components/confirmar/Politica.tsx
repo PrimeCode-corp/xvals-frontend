@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { QUINCEANERA } from '../../datos'
 import { img } from '../hero/assets'
 import { conf } from './assets'
+import { Brillo } from '../hero/Decor'
 
 /** Correo de contacto para datos personales (también para ejercer los derechos). */
 const CORREO_PRIVACIDAD = 'gerencia@prime-code.net'
@@ -140,7 +141,7 @@ export function ModalPolitica({ onCerrar }: { onCerrar: () => void }) {
         </div>
 
         <footer className="flex-none border-t border-[rgba(201,138,162,0.35)] px-12 pt-3 pb-7 text-center">
-          <button ref={cerrar} type="button" onClick={onCerrar} className="xf-btn h-11! px-7! text-[12px]!">Entendido</button>
+          <button ref={cerrar} type="button" onClick={onCerrar} className="xf-btn h-11! px-7! text-[12px]!"><Brillo />Entendido</button>
         </footer>
       </div>
     </div>,

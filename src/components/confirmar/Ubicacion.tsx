@@ -4,6 +4,7 @@ import { EVENTO } from '../../datos'
 import { img } from '../hero/assets'
 import { conf } from './assets'
 import { CALLES, CORTES, DESTINO_XY, DISTANCIA_M, MAPA, NOMBRES_CALLES, ORIGEN_XY, RUTA } from './mapaRuta'
+import { Brillo } from '../hero/Decor'
 
 /** Coordenadas del local (para "Cómo llegar desde mi ubicación"). */
 const DESTINO_GPS = '-6.4824784,-76.3726891'
@@ -169,7 +170,7 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
             Cerrar
           </button>
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${DESTINO_GPS}`} target="_blank" rel="noopener noreferrer"
-            className="xf-btn h-11! px-6! text-[12px]! no-underline">
+            className="xf-btn h-11! px-6! text-[12px]! no-underline"><Brillo />
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-8-8 18-2-8z" /></svg>
             Cómo llegar desde mi ubicación
           </a>

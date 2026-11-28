@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { img } from './assets'
 import { Destello, EsquinaFlores, Flores } from './Decor'
 import { Hadas } from './Hadas'
+import { ES_MOVIL } from './pantalla'
 import { abrirLibro, ardillaContenta, ardillaCuriosa, ardillaRoce, ardillaSusto, candado, centelleo, polvoDeHada, rafaga } from './sonidos'
 import { EVENTO, FAMILIA, QUINCEANERA } from '../../datos'
 import { ModalUbicacion } from '../confirmar/Ubicacion'
@@ -122,7 +123,9 @@ function Pagina() {
           className="-mt-[0.2cqh] font-pinyon text-[8.6cqh] font-normal leading-[1.12] drop-shadow-[0_0.2cqh_0.25cqh_rgba(255,255,255,0.95)]"
           style={{
             ...textoBrillo('#9E2E58 0%, #B23A64 26%, #C8913A 40%, #B23A64 54%, #9E2E58 75%, #B23A64 100%'),
-            animation: 'xvRise 1.1s ease 1.7s both, xvShine 7s linear 3s infinite',
+            // En el celular el brillo que recorre el nombre no corre: anima background-position, que
+            // repinta en cada cuadro y traba los visores lentos (p. ej. el de WhatsApp).
+            animation: ES_MOVIL ? 'xvRise 1.1s ease 1.7s both' : 'xvRise 1.1s ease 1.7s both, xvShine 7s linear 3s infinite',
           }}
         >
           {QUINCEANERA.nombre}
@@ -159,12 +162,16 @@ function Pagina() {
       <div aria-hidden="true" className="pointer-events-none absolute bottom-[1.4cqh] -left-[0.6cqh] z-3 aspect-[720/902] h-[31cqh] origin-[50%_25%] animate-[xvSwirl_7s_ease-in-out_infinite]">
         <div className="absolute bottom-[2cqh] left-[24.2cqh] h-[7cqh] aspect-[585/711] [clip-path:inset(-20cqh_-20cqh_0_-0.3cqh)]">
           <div className="size-full origin-[0%_100%]" style={{ animation: 'ardillaAsoma 3.4s linear 2.9s both' }}>
-            <div className="size-full bg-no-repeat drop-shadow-[0_0.4cqh_0.5cqh_rgba(122,46,80,0.25)]"
-              style={{
-                backgroundImage: `url(${img.ardilla})`,
-                backgroundSize: '300% 100%',
-                animation: 'ardillaParpadeo 3.6s step-end 6.8s infinite',
-              }} />
+            {/* La hoja (3 fotogramas) va dentro de un marco que recorta y el parpadeo la corre con transform:
+                así lo mueve la tarjeta gráfica (con background-position se recalculaba en cada cuadro). */}
+            <div className="size-full overflow-hidden drop-shadow-[0_0.4cqh_0.5cqh_rgba(122,46,80,0.25)]">
+              <div className="h-full w-[300%] bg-no-repeat"
+                style={{
+                  backgroundImage: `url(${img.ardilla})`,
+                  backgroundSize: '100% 100%',
+                  animation: 'ardillaParpadeo 3.6s step-end 6.8s infinite',
+                }} />
+            </div>
           </div>
         </div>
       </div>
@@ -471,6 +478,16 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
 
   const bookOpacity = opened ? 0 : 1
 
+  // Abierta y terminado el giro (1.6 s) y el fundido (0.35 s desde 1.55 s), la tapa ya no se ve: se deja
+  // de dibujar. Si no, sus animaciones en bucle (el reflejo que barre la tapa, los brillos, las ramas)
+  // siguen repintando para nada, y en celulares lentos (p. ej. el visor de WhatsApp) la página se traba.
+  const [tapaFuera, setTapaFuera] = useState(false)
+  useEffect(() => {
+    if (!opened) return
+    const t = window.setTimeout(() => setTapaFuera(true), 2100)
+    return () => window.clearTimeout(t)
+  }, [opened])
+
   return (
     <div
       ref={libro}
@@ -537,7 +554,8 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
 
       {/* Tapa: las hadas la jalan (tug) y luego gira para abrirse */}
       {/* Abierta, la tapa (girada) no debe tapar los clics sobre la página (p. ej. el lugar → "Cómo llegar") */}
-      <div className={`absolute inset-0 z-10 origin-[0_50%] transform-3d ${opened ? 'pointer-events-none' : ''}`} style={{ animation: fairies ? 'xvTug 7.8s linear both' : 'none' }}>
+      <div className={`absolute inset-0 z-10 origin-[0_50%] transform-3d ${opened ? 'pointer-events-none' : ''}`}
+        style={{ animation: fairies ? 'xvTug 7.8s linear both' : 'none', display: tapaFuera ? 'none' : undefined }}>
         <div className="absolute inset-0 z-10 origin-[0_50%] transform-3d will-change-transform"
           style={{
             transform: `perspective(160cqh) rotateY(${opened ? -178 : 0}deg)`,

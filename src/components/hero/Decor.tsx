@@ -68,10 +68,15 @@ export function Destello({
   className?: string
   symbol?: 'hSpark' | 'xvSpark'
 }) {
+  // La animación (en `style`) va en un <span> y no en el <svg>: el navegador no puede delegar a la
+  // tarjeta gráfica las animaciones de elementos SVG, las calcula en cada cuadro y en celulares lentos
+  // (p. ej. el visor de WhatsApp) el movimiento da tirones.
   return (
-    <svg aria-hidden="true" className={`absolute ${className ?? ''}`} style={style}>
-      <use href={`#${symbol}`} width="100%" height="100%" />
-    </svg>
+    <span aria-hidden="true" className={`absolute block ${className ?? ''}`} style={style}>
+      <svg className="block size-full">
+        <use href={`#${symbol}`} width="100%" height="100%" />
+      </svg>
+    </span>
   )
 }
 
@@ -103,4 +108,12 @@ export function SimbolosSvg() {
       </defs>
     </svg>
   )
+}
+
+/**
+ * Reflejo que recorre un botón (clase `.brillo` o `.xf-btn` en el botón; duración en --brillo-dur).
+ * Se desliza con transform, así lo mueve la tarjeta gráfica sin repintar el botón en cada cuadro.
+ */
+export function Brillo() {
+  return <span aria-hidden="true" className="brillo-luz" />
 }

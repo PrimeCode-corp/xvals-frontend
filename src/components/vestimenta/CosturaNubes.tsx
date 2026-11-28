@@ -1,5 +1,6 @@
 import { img } from '../hero/assets'
 import { Destello } from '../hero/Decor'
+import { usePausaFueraDePantalla } from './animacion'
 
 /** Nube: [lado, distancia al borde, ancho, desplazamiento vertical, espejo, opacidad, flota]. */
 type Nube = ['left' | 'right', string, string, string, boolean, number, string | null]
@@ -20,9 +21,10 @@ const NUBES: Nube[] = [
 const SIN_BASE = 'radial-gradient(ellipse 72% 68% at 50% 40%, #000 58%, transparent 100%)'
 
 export function CosturaNubes() {
+  const pausa = usePausaFueraDePantalla<HTMLDivElement>()
   return (
     <div aria-hidden="true" className="pointer-events-none relative z-2 h-0">
-      <div className="absolute inset-x-0 -top-[260px] h-[520px] overflow-hidden">
+      <div ref={pausa} className="absolute inset-x-0 -top-[260px] h-[520px] overflow-hidden">
         {NUBES.map(([lado, borde, ancho, dy, espejo, opacidad, flota], i) => (
           <div key={i} className="absolute top-1/2" style={{ [lado]: borde, width: ancho, transform: `translateY(${dy})` }}>
             <img loading="lazy" decoding="async" src={img.nube} alt="" className="block w-full" style={{ opacity: opacidad, transform: espejo ? 'scaleX(-1)' : undefined, animation: flota ?? undefined, maskImage: SIN_BASE, WebkitMaskImage: SIN_BASE }} />
