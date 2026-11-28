@@ -12,7 +12,6 @@ const NUBES: Nube[] = [
   ['left', '-7%', 'min(30vw, 450px)', '-46%', false, 0.97, 'hFloat 12s ease-in-out infinite'],
   ['left', 'min(11vw, 160px)', 'min(17vw, 250px)', '-34%', true, 0.9, null],
   ['left', '-3%', 'min(20vw, 300px)', '-60%', true, 1, null],
-  ['right', '-7%', 'min(29vw, 430px)', '-50%', true, 0.97, 'hFloat 13s ease-in-out 2s infinite'],
   ['right', 'min(11vw, 160px)', 'min(16vw, 240px)', '-38%', false, 0.9, null],
   ['right', '-3%', 'min(19vw, 290px)', '-58%', false, 1, null],
 ]

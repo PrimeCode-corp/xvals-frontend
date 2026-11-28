@@ -35,7 +35,8 @@ export const img = {
   floraCta: f('flora-cta'),
   floraHeader: f('flora-header'),
   mono: f('mono'),
-  nube: f('nube'),
+  /** En computadora se ve más grande que su tamaño real: va con más calidad (la de `movil/` es la de antes). */
+  nube: m('nube'),
   /** Quinceañera con vestido rosa de volantes (720×902, fondo transparente). */
   quinceanera: f('quinceanera'),
   /** 3 fotogramas: ojos abiertos, entrecerrados, cerrados. */

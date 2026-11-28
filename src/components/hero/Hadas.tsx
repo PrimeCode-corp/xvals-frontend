@@ -3,6 +3,12 @@ import { img } from './assets'
 
 const DUR = '7.8s linear both'
 
+/*
+ * Los tramos 1 y 2 de cada hada (llegar y tirar del candado) llevan uno de cada dos fotogramas del
+ * dibujo original (siempre el primero y el último, para que empalmen con el siguiente en la misma
+ * pose): pesan la mitad y duran lo mismo. El tramo 3 (la despedida) conserva todos sus fotogramas.
+ */
+
 type Sprite = {
   src: string
   frames: number
@@ -55,8 +61,8 @@ function Hada({ anchor, path, sprites, escala = 1 }: { anchor: CSSProperties; pa
 }
 
 const hadaB: Sprite[] = [
-  { src: img.hadaB[0], frames: 14, left: -13.568, top: -5.572, w: 15.288, h: 18.824, origin: '49.83% 51.381%', visible: 'xvV_D', sheet: 'xvSpD', sheetDur: '1.167s', sheetDelay: '0.4s', transform: 'scaleX(-1)' },
-  { src: img.hadaB[1], frames: 43, left: -17.43, top: -5.987, w: 19.448, h: 21.944, origin: '89.624% 27.282%', visible: 'xvV_E', sheet: 'xvSpE', sheetDur: '3.139s', sheetDelay: '1.45s' },
+  { src: img.hadaB[0], frames: 7, left: -13.568, top: -5.572, w: 15.288, h: 18.824, origin: '49.83% 51.381%', visible: 'xvV_D', sheet: 'xvSpD', sheetDur: '1.167s', sheetDelay: '0.4s', transform: 'scaleX(-1)' },
+  { src: img.hadaB[1], frames: 22, left: -17.43, top: -5.987, w: 19.448, h: 21.944, origin: '89.624% 27.282%', visible: 'xvV_E', sheet: 'xvSpE', sheetDur: '3.139s', sheetDelay: '1.45s' },
   { src: img.hadaB[2], frames: 30, left: -14.458, top: -6.85, w: 16.848, h: 22.88, origin: '51.389% 51.136%', visible: 'xvV_F', sheet: 'xvSpF', sheetDur: '2.5s', sheetDelay: '4.6s' },
 ]
 
@@ -68,8 +74,8 @@ const hadaB: Sprite[] = [
 const ESCALA_HADA_B = 0.85
 
 const hadaA: Sprite[] = [
-  { src: img.hadaA[0], frames: 19, left: -13.861, top: -6.803, w: 14.352, h: 16.744, origin: '96.58% 40.629%', visible: 'xvV_A', sheet: 'xvSpA', sheetDur: '1.583s', sheetDelay: '0.1s' },
-  { src: img.hadaA[1], frames: 49, left: -14.853, top: -12.606, w: 15.6, h: 22.464, origin: '95.214% 56.117%', visible: 'xvV_Bs', sheet: 'xvSpBs', sheetDur: '3.267s', sheetDelay: '1.6s' },
+  { src: img.hadaA[0], frames: 10, left: -13.861, top: -6.803, w: 14.352, h: 16.744, origin: '96.58% 40.629%', visible: 'xvV_A', sheet: 'xvSpA', sheetDur: '1.583s', sheetDelay: '0.1s' },
+  { src: img.hadaA[1], frames: 25, left: -14.853, top: -12.606, w: 15.6, h: 22.464, origin: '95.214% 56.117%', visible: 'xvV_Bs', sheet: 'xvSpBs', sheetDur: '3.267s', sheetDelay: '1.6s' },
   { src: img.hadaA[2], frames: 31, left: -14.966, top: -12.886, w: 17.784, h: 21.476, origin: '49.854% 52.785%', visible: 'xvV_C', sheet: 'xvSpC', sheetDur: '2.385s', sheetDelay: '4.8s' },
 ]
 
