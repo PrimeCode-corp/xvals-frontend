@@ -15,7 +15,8 @@ const Secciones = lazy(cargarSecciones)
 const ESPERA_MAXIMA_MS = 20000
 
 function App() {
-  // El hero se monta al tocar la entrada: su intro (y sus sonidos) arrancan con ese gesto.
+  // El hero se monta al tocar la entrada: su intro (y sus sonidos) arrancan con ese gesto. El audio
+  // se habilita en el toque mismo (los navegadores lo exigen) aunque haya que esperar la descarga.
   const [entrado, setEntrado] = useState(false)
   const entrar = useCallback(() => {
     iniciarAudio()
@@ -25,9 +26,9 @@ function App() {
   const invitado = useEstadoInvitado()
   // Mientras se ve la entrada, y solo si la invitación es válida, se descargan las secciones, las
   // imágenes del hero (prioridad alta) y la música (prioridad baja: no les quita ancho de banda).
-  // La entrada muestra "Preparando tu invitación…" y no deja tocar hasta que las secciones y las
-  // imágenes de la apertura están (o hasta ESPERA_MAXIMA_MS: con mala señal no se queda trabada).
-  // La música no se espera: entra cuando llega.
+  // La descarga no se muestra; si al tocar la entrada aún falta algo (las secciones o las imágenes
+  // de la apertura), el velo dice "Preparando tu invitación…" y la escena arranca sola al terminar
+  // (o a los ESPERA_MAXIMA_MS: con mala señal no se queda trabada). La música no se espera.
   const valida = invitado.estado === 'listo'
   const [progreso, setProgreso] = useState(0)
   const [preparada, setPreparada] = useState(false)
@@ -51,8 +52,8 @@ function App() {
 
   return (
     <>
-      {/* Sin respaldo visible: el chunk se precarga durante la entrada; si aún no llegó, se ve el fondo un instante. */}
-      {entrado && (
+      {/* Se monta tras el toque y con el chunk ya descargado (vea arriba): el Suspense no llega a esperar. */}
+      {entrado && preparada && (
         <Suspense fallback={null}>
           <Secciones />
         </Suspense>
