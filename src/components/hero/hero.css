@@ -1,4 +1,6 @@
 /* Keyframes del hero (Libro de cuento · Hero PC). Se usan desde clases animate-[...] y estilos inline. */
+/* Marca de que la hoja de la escena (este CSS y el de confirmar van juntos) ya se aplicó: vea src/css.ts. */
+:root{--xv-css-hero:1}
 @keyframes hTwinkle{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
 @keyframes hFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes hDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(18px,-14px)}}

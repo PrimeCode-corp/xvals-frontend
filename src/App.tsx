@@ -62,6 +62,14 @@ function App() {
   useEffect(() => {
     if (!css) void cssListo.then(() => setCss(true))
   }, [css])
+  // Diagnóstico (?diag): cuándo llegaron los datos y cuándo se vio la entrada.
+  useEffect(() => {
+    if (invitado.estado !== 'cargando') window.__xvTiempos?.marcar(`datos listos (${invitado.estado})`)
+  }, [invitado.estado])
+  const entradaVisible = invitado.estado === 'listo' && css
+  useEffect(() => {
+    if (entradaVisible) window.__xvTiempos?.marcar('ENTRADA visible')
+  }, [entradaVisible])
   // Sin un código válido no se muestra la invitación.
   if (invitado.estado === 'cargando' || !css) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />

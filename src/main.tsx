@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { iniciarDiagnostico } from './diagnostico'
+
+iniciarDiagnostico()
 
 /*
  * Las imágenes aparecen con un fundido al terminar de cargar, en vez de aparecer de golpe a medio

@@ -15,6 +15,10 @@
 }
 
 @layer base {
+  /* Marca de que esta hoja ya se aplicó (vea src/css.ts). */
+  :root {
+    --xv-css: 1;
+  }
   /* Mismo fondo que el hero: es lo que se ve a través del velo de entrada. */
   body {
     background:

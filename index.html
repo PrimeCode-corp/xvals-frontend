@@ -89,6 +89,11 @@
       // (obtenerInvitacion) usa esta respuesta si el código coincide y, si no llegó por la red,
       // vuelve a pedirla. Vite reemplaza las variables entre signos de porcentaje al compilar:
       // las mismas que src/config/axios.ts. Sin VITE_API_URL (API simulada) no hace nada.
+      // Tiempos de la carga (con ?diag en el enlace se muestran en pantalla: vea src/diagnostico.ts).
+      window.__xvTiempos = {
+        lista: [],
+        marcar: function (que) { this.lista.push([que, Math.round(performance.now())]) },
+      }
       ;(function () {
         try {
           var api = '%VITE_API_URL%'
@@ -103,7 +108,9 @@
           if (bearer && bearer.charAt(0) !== '%') cabeceras.Authorization = 'Bearer ' + bearer.trim()
           var opciones = { headers: cabeceras }
           if (window.AbortSignal && AbortSignal.timeout) opciones.signal = AbortSignal.timeout(15000)
+          window.__xvTiempos.marcar('datos pedidos')
           var respuesta = fetch(api + '/api/invitacion/' + encodeURIComponent(codigo) + '/', opciones).then(function (r) {
+            window.__xvTiempos.marcar('datos recibidos (' + r.status + ')')
             return r.json().catch(function () { return {} }).then(function (datos) { return { status: r.status, datos: datos } })
           })
           respuesta.catch(function () {})
