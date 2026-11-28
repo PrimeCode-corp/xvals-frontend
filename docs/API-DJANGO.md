@@ -1,0 +1,436 @@
+# API de invitaciones · lo que debe implementar Django
+
+La invitación (este frontend) **no lleva datos personales en el enlace**. Cada invitado recibe un enlace con un
+código al azar; la página le pide a Django lo mínimo para mostrarse y, **antes de mostrar los datos sensibles o
+registrar la respuesta, verifica al invitado con un código de un solo uso (OTP)** enviado por WhatsApp o correo.
+
+```
+https://invitacion.tu-dominio.com/?i=k7Qm2xP9aRt4
+                                     └── código de la invitación
+```
+
+El frontend ya está listo. Mientras `VITE_API_URL` no esté definida, simula la API (`src/api.ts`):
+código de invitación `tuiacE6HW_A2`, código OTP `123456`.
+
+> Última revisión del contrato: 26/11/2026.
+
+> **Implementado (27/11/2026):** lo que el backend construyó, y en qué se aparta de este contrato, está en
+> [`RESPUESTA-BACKEND.md`](RESPUESTA-BACKEND.md). Ante cualquier diferencia vale ese documento. Las principales: el código es el `token`
+> del invitado y el enlace es `/i/<token>` (el frontend acepta ambos formatos), `502` si no se pudo entregar el OTP, la
+> espera de 30 s suma los dos canales, y `tipo_doc` / `documento` pueden llegar `null`.
+>
+> **28/11/2026** ([`CAMBIOS-IMPLEMENTADOS.md`](CAMBIOS-IMPLEMENTADOS.md)): `GET`, `otp/` y `otp/verificar/` piden
+> `Authorization: Bearer <token de la API>` (`VITE_API_BEARER`); `POST /api/respuestas/` sigue llevando ahí el permiso
+> del OTP. El OTP vence a los **5 min** (`expira_en: 300`).
+>
+> **Permiso de un solo uso:** `POST /api/respuestas/` responde `201` con `otp_vigente: false` cuando el permiso ya se
+> usó; cambiar la respuesta pide otro código. Si llega un permiso usado o vencido: `401` con `pedir_otp: true`, el aviso
+> en `advertencia` (si no viene, se usa `error`) y `contacto: { whatsapp, correo }` enmascarados. El frontend muestra el
+> aviso, vuelve a la pantalla del código y, al verificar, reenvía la misma respuesta. **Nombres de campo a confirmar
+> con el backend** (`advertencia`, `contacto`).
+
+## Endpoints
+
+| Método | Ruta | Para qué | Requiere token |
+|---|---|---|---|
+| `GET` | `/api/invitacion/<codigo>/` | Abrir la invitación: nombres, contactos enmascarados y si ya respondió. | No |
+| `POST` | `/api/invitacion/<codigo>/otp/` | Enviar un código de verificación (OTP) por WhatsApp o correo. | No |
+| `POST` | `/api/invitacion/<codigo>/otp/verificar/` | Validar el OTP: entrega el token y los datos completos. | No |
+| `POST` | `/api/respuestas/` | Registrar la respuesta (asiste / no asiste). | **Sí** (`Authorization: Bearer <token>`) |
+
+Todo lo demás es estático en el frontend y **no** necesita backend: datos de la quinceañera y del evento
+(`src/datos.ts`), política de privacidad, mapa "Cómo llegar", QR de Yape y la descarga de la invitación como imagen.
+
+> En los ejemplos se usan datos ficticios (`invitado@ejemplo.com`, DNI `12345678`, etc.).
+
+## Resumen del flujo
+
+**Primera vez (aún no responde):**
+
+```
+Abre el enlace ─► GET  /api/invitacion/<codigo>/               nombres + contactos ENMASCARADOS, respuesta: null
+Llena el form  ─► (clic en "Enviar respuesta"; o "No podré asistir", que pasa por el mismo flujo)
+Elige canal    ─► POST /api/invitacion/<codigo>/otp/           envía el OTP por WhatsApp o correo
+Escribe el OTP ─► POST /api/invitacion/<codigo>/otp/verificar/ token + datos COMPLETOS (DNI, correo, teléfono)
+Confirma       ─► POST /api/respuestas/   (Authorization: Bearer <token>)
+```
+
+**Vuelve a abrir el enlace (ya respondió):**
+
+```
+Abre el enlace ─► GET  /api/invitacion/<codigo>/               respuesta: { asistencia, registrada }
+                  → se muestra "Asistencia confirmada" en lugar del formulario
+"Ver mis datos"─► POST …/otp/  y  POST …/otp/verificar/        datos completos + detalle de su respuesta
+"No podré asistir" (si había dicho que sí) ─► modal de confirmación → OTP (si el token venció) → POST /api/respuestas/ {asistencia:"no"}
+"Editar mi respuesta" → si dijo "no": vuelve al formulario · si dijo "si": abre WhatsApp con soporte
+```
+
+Quien solo tenga el enlace ve nombres y contactos enmascarados, pero **no** el DNI, el correo ni el teléfono
+completos, y **no puede responder** sin el OTP.
+
+---
+
+## 1. Modelos
+
+### Invitacion
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `codigo` | `CharField(max_length=16, unique=True)` | Al azar, **no adivinable** (ver 1.1). |
+| `tipo_doc` | `CharField` | `"DNI"`, `"Carné ext."` o `"Pasaporte"` (exactamente así). |
+| `documento` | `CharField(max_length=15)` | |
+| `nombres` | `CharField(max_length=60)` | |
+| `ap_paterno` | `CharField(max_length=40)` | |
+| `ap_materno` | `CharField(max_length=40, blank=True, null=True)` | Si falta, el invitado lo escribe en el formulario. |
+| `correo` | `EmailField(max_length=120, blank=True, null=True)` | **Al menos uno** de `correo` / `telefono` es necesario para poder verificar. |
+| `telefono` | `CharField(max_length=9, blank=True, null=True)` | Celular peruano: 9 dígitos que empiezan con 9, **sin** `+51`. |
+| `activa` | `BooleanField(default=True)` | `False` = código anulado (p. ej. si el enlace se filtró). |
+| `vence` | `DateTimeField` | Después de esta fecha el código ya no responde (sugerido: fin del día del evento). |
+| `creada` | `DateTimeField(auto_now_add=True)` | |
+
+### CodigoVerificacion (OTP)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `invitacion` | `ForeignKey(Invitacion)` | |
+| `canal` | `CharField` | `"whatsapp"` o `"correo"`. |
+| `hash` | `CharField` | **Hash** del OTP (no guardes el código en texto plano). |
+| `intentos` | `PositiveSmallIntegerField(default=0)` | Máximo 5. |
+| `creado` | `DateTimeField(auto_now_add=True)` | |
+| `expira` | `DateTimeField` | 10 minutos. |
+| `usado` | `BooleanField(default=False)` | Un OTP verificado ya no sirve otra vez. |
+
+### Respuesta
+
+Puede haber más de una por invitación (puede cambiar de "no" a "si" y viceversa, o soporte la cambia desde el admin):
+guarda cada una como historial y toma la **última** como vigente.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `invitacion` | `ForeignKey(Invitacion)` | |
+| `asistencia` | `CharField` | `"si"` o `"no"`. |
+| `edad` | `PositiveSmallIntegerField(null=True)` | |
+| `ap_materno` | `CharField(blank=True)` | Solo si el invitado lo escribió. |
+| `nombres`, `ap_paterno` | `CharField(blank=True)` | Solo si la invitación no los tenía y el invitado los escribió. |
+| `alergias` | `CharField(max_length=120, blank=True)` | |
+| `mensaje` | `CharField(max_length=150, blank=True)` | Mensaje para la quinceañera. |
+| `consentimiento` | `CharField(blank=True)` | `"on"` (lo dio el invitado) o `"tutor"` (madre/padre/tutor). |
+| `tutor_parentesco` | `CharField(blank=True)` | `"Madre"`, `"Padre"` o `"Tutor legal"`. |
+| `tutor_nombre` | `CharField(max_length=80, blank=True)` | |
+| `tutor_dni` | `CharField(max_length=8, blank=True)` | |
+| `verificado_por` | `CharField` | Canal con el que se verificó (`"whatsapp"` / `"correo"`): evidencia de identidad. |
+| `ip`, `user_agent` | | Evidencia del consentimiento. |
+| `creada` | `DateTimeField(auto_now_add=True)` | Fecha y hora del consentimiento. |
+
+### 1.1 Código de invitación
+
+```python
+import secrets
+
+def nuevo_codigo() -> str:
+    return secrets.token_urlsafe(9)   # 12 caracteres, ~72 bits de azar: imposible de adivinar
+```
+
+No uses IDs correlativos ni datos del invitado (DNI, nombre) para armar el código.
+
+### 1.2 Enlace
+
+```python
+from urllib.parse import urlencode
+
+URL_INVITACION = "https://invitacion.tu-dominio.com/"
+
+def enlace(invitacion) -> str:
+    return f"{URL_INVITACION}?{urlencode({'i': invitacion.codigo})}"
+```
+
+### 1.3 Enmascarado
+
+```python
+def enmascarar_correo(c: str) -> str:          # "invitado@ejemplo.com" → "in******@ejemplo.com"
+    usuario, dominio = c.split("@", 1)
+    return f"{usuario[:2]}{'*' * max(3, len(usuario) - 2)}@{dominio}"
+
+def enmascarar_celular(t: str) -> str:         # "987654321" → "*** *** 321"
+    return f"*** *** {t[-3:]}"
+```
+
+---
+
+## 2. `GET /api/invitacion/<codigo>/`
+
+Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono completos.**
+
+**200** — código válido, activo y no vencido:
+
+```json
+{
+  "codigo": "k7Qm2xP9aRt4",
+  "invitado": {
+    "nombres": "Nombre Invitado",
+    "ap_paterno": "Apellido",
+    "ap_materno": null
+  },
+  "contacto": {
+    "whatsapp": "*** *** 321",
+    "correo": "in******@ejemplo.com"
+  },
+  "respuesta": { "asistencia": "si", "registrada": "2026-12-01T18:30:00-05:00" }
+}
+```
+
+- `respuesta` es `null` si aún no respondió. Si ya respondió, el frontend **no muestra el formulario**: muestra
+  "Asistencia confirmada" (o "Respuesta registrada" si dijo que no) con su nombre completo, la fecha del evento,
+  un botón **Ver mis datos** (pide el OTP) y **Editar mi respuesta** (abre WhatsApp con soporte).
+- Aquí solo va `asistencia` y la fecha: la edad, las alergias y el mensaje llegan **después del OTP** (ver 4).
+- `invitado`: el frontend los muestra como dedicatoria ("Invitación para …"). Si `nombres` o `ap_paterno` vienen
+  vacíos, el formulario los pide (y llegan en el `POST`, ver 5.1).
+- `invitado.ap_materno` puede ser `null`: el invitado lo escribe en el formulario. Si ya respondió y lo escribió,
+  devuélvelo aquí para mostrar su nombre completo.
+- `contacto.whatsapp` / `contacto.correo` van **enmascarados** (ver 1.3) y son `null` si la invitación no tiene
+  ese dato. El frontend solo ofrece los canales que no sean `null` (si hay uno solo, lo preselecciona); si ambos son
+  `null`, pide escribir a soporte.
+
+**404** — el código no existe o fue anulado. **410** — el código venció. En ambos casos el frontend muestra una
+pantalla de error.
+
+---
+
+## 3. `POST /api/invitacion/<codigo>/otp/`
+
+Genera un OTP de **6 dígitos** y lo envía por el canal elegido.
+
+Cuerpo:
+
+```json
+{ "canal": "whatsapp" }
+```
+
+**200**:
+
+```json
+{ "reenviar_en": 30, "expira_en": 600 }
+```
+
+- `reenviar_en`: segundos que el frontend espera antes de permitir "Reenviar código".
+- `expira_en`: segundos de validez del OTP.
+
+**400** — canal inválido o la invitación no tiene ese dato. **404 / 410** — como en el `GET`.
+
+**429** — se pidió otro código demasiado pronto o se superó el límite. Incluye cuánto esperar:
+
+```json
+{ "reenviar_en": 18 }
+```
+
+Reglas sugeridas:
+
+- Un OTP nuevo invalida el anterior.
+- Mínimo **30 s** entre envíos y máximo **5 envíos por hora** por invitación.
+- Genera el OTP con `secrets.randbelow(10**6)` y guárdalo **hasheado** (p. ej. `django.contrib.auth.hashers.make_password`).
+- WhatsApp: requiere la API de WhatsApp Business (Meta) con una **plantilla de autenticación** aprobada.
+  Correo: cualquier proveedor SMTP / transaccional.
+
+---
+
+## 4. `POST /api/invitacion/<codigo>/otp/verificar/`
+
+Cuerpo:
+
+```json
+{ "canal": "whatsapp", "otp": "123456" }
+```
+
+**200** — OTP correcto. Devuelve el **permiso** para responder y los **datos completos** para que el invitado los
+revise:
+
+```json
+{
+  "token": "eyJhbGciOi...",
+  "expira_en": 1800,
+  "datos": {
+    "tipo_doc": "DNI",
+    "documento": "12345678",
+    "correo": "invitado@ejemplo.com",
+    "telefono": "987654321"
+  },
+  "respuesta": null
+}
+```
+
+- `token`: firmado y de corta duración (sugerido: **30 min**), ligado a la invitación. Por ejemplo con
+  `django.core.signing.TimestampSigner().sign(str(invitacion.pk))`, o un JWT.
+- `datos.correo` / `datos.telefono` pueden ser `null` si la invitación no los tiene.
+- `respuesta`: la respuesta vigente (la última), o `null` si aún no respondió:
+
+  ```json
+  "respuesta": { "asistencia": "si", "edad": "25", "alergias": "mariscos", "mensaje": "¡Felices XV!" }
+  ```
+- Marca el OTP como `usado`.
+- Este mismo endpoint se usa para **"Ver mis datos"** cuando ya respondió: el frontend muestra `datos` y
+  `respuesta` en la tarjeta (edad, DNI, correo, teléfono, alergias y mensaje). Ahí el token no se usa para nada más.
+- Guarda el `canal` en el token: la confirmación posterior se envía por ese canal (ver 6).
+
+**400** — OTP incorrecto. Incluye los intentos que quedan:
+
+```json
+{ "intentos_restantes": 3 }
+```
+
+**410** — el OTP venció (pasaron los 10 min). **429** — se agotaron los 5 intentos: hay que pedir otro código.
+
+---
+
+## 5. `POST /api/respuestas/`
+
+Registra la respuesta. **Requiere** la cabecera `Authorization: Bearer <token>` del paso 4.
+
+### 5.1 Qué envía el frontend
+
+Solo los campos con valor. Los datos que ya tiene la invitación **no se envían**: Django los tiene por el código.
+El formulario ya no pide documento, correo, teléfono ni medio de confirmación.
+
+Campos posibles: `codigo`, `asistencia`, `edad`, `ap_materno` (si la invitación no lo tenía), `nombres` y
+`ap_paterno` (solo si la invitación no los tenía), `alergias`, `mensaje`, `consentimiento`, `tutor_parentesco`,
+`tutor_nombre`, `tutor_dni`.
+
+Asiste, de 14 años o más:
+
+```json
+{
+  "codigo": "k7Qm2xP9aRt4",
+  "asistencia": "si",
+  "edad": "25",
+  "ap_materno": "Sánchez",
+  "alergias": "mariscos",
+  "mensaje": "¡Felices XV!",
+  "consentimiento": "on"
+}
+```
+
+Asiste, menor de 14 años (autoriza su madre, padre o tutor):
+
+```json
+{
+  "codigo": "k7Qm2xP9aRt4",
+  "asistencia": "si",
+  "edad": "12",
+  "ap_materno": "Sánchez",
+  "consentimiento": "tutor",
+  "tutor_parentesco": "Madre",
+  "tutor_nombre": "Nombre Apellido Apellido",
+  "tutor_dni": "87654321"
+}
+```
+
+No asistirá (también pasa por el OTP):
+
+```json
+{
+  "codigo": "k7Qm2xP9aRt4",
+  "asistencia": "no",
+  "mensaje": "¡Te deseo lo mejor!"
+}
+```
+
+> Todos los valores llegan como **texto** (por ejemplo `"edad": "25"`); conviértelos al validar.
+
+### 5.2 Validaciones (repetirlas en Django: nunca confiar solo en el frontend)
+
+| Campo | Regla |
+|---|---|
+| `Authorization` | Token válido, no vencido y de **la misma invitación** que `codigo` (si no: **401**). |
+| `codigo` | Debe existir, estar activo y no vencido (si no: 404/410). |
+| `asistencia` | `"si"` o `"no"`. |
+| *Si `asistencia = "si"`:* | |
+| `edad` | Obligatoria, entero 1–120. |
+| `ap_materno` | Obligatorio si la invitación no lo tiene. Solo letras (con tildes, ñ, espacios, `'`, `-`), mínimo 2 letras, máx. 40. |
+| `nombres` / `ap_paterno` | Solo si la invitación no los tiene: mismas reglas (máx. 60 / 40). Si la invitación ya los tiene, ignóralos. |
+| `alergias` | Opcional, máx. 120. |
+| `mensaje` | Opcional, máx. 150. |
+| `consentimiento` | Obligatorio. Si `edad < 14` debe ser `"tutor"` y venir `tutor_parentesco` (`"Madre"`, `"Padre"`, `"Tutor legal"`), `tutor_nombre` (al menos nombre y apellido, solo letras) y `tutor_dni` (8 dígitos). Si `edad >= 14`, debe ser `"on"`. |
+| *Si `asistencia = "no"`:* | Solo se acepta `mensaje` (opcional, máx. 150). |
+
+### 5.3 Respuestas
+
+| Código | Cuándo | Qué hace el frontend |
+|---|---|---|
+| **201** | Guardada. | Muestra la tarjeta "Asistencia confirmada" / "Respuesta registrada" con "¡Gracias por…!" y sus datos. |
+| **400** | Falla alguna validación. | "No pudimos enviar tu respuesta…" y deja corregir. |
+| **401** | Falta el token o venció. | Avisa y, al reintentar, vuelve a pedir el OTP. |
+| **404 / 410** | Código inválido, anulado o vencido. | Igual que 400. |
+| **409** | Envía `"si"` y la respuesta vigente ya es `"si"`. | Igual que 400. |
+
+El cuerpo de la respuesta no se usa (puede ser `{}`).
+
+### 5.4 Cambiar la respuesta
+
+- **De "no" a "si":** el enlace "Editar mi respuesta" lo devuelve al formulario y puede confirmar asistencia.
+- **De "si" a "no":** en la tarjeta "Asistencia confirmada" hay un botón **No podré asistir** (con modal de
+  confirmación y mensaje opcional).
+- **Otros cambios** (edad, alergias, etc. de alguien que ya confirmó): "Editar mi respuesta" abre WhatsApp con
+  soporte (+51 965 938 082) y soporte los cambia desde el admin.
+
+Ambos cambios pasan por el OTP (si el token sigue vigente no se pide otro) y llegan como un nuevo `POST`, que se
+guarda como la respuesta vigente. Solo responde **409** un `POST` con `asistencia: "si"` cuando la respuesta
+vigente ya es `"si"`.
+
+El enlace **no vence al responder**: sigue funcionando hasta `vence` (o hasta que se anule) para que el invitado
+pueda volver a ver su confirmación.
+
+---
+
+## 6. Después de guardar (opcional pero esperado)
+
+- Enviar la confirmación **por el mismo canal con el que se verificó el OTP** (el que va en el token):
+  el frontend le muestra al invitado "Te enviamos la confirmación a tu WhatsApp +51 *** *** 321" (o a su correo enmascarado).
+- Si `alergias` tiene texto, avisar al catering **solo nombre + alergias** (así lo dice la política de privacidad).
+
+---
+
+## 7. Configuración
+
+### CORS
+
+```bash
+pip install django-cors-headers
+```
+
+```python
+INSTALLED_APPS += ["corsheaders"]
+MIDDLEWARE = ["corsheaders.middleware.CorsMiddleware", *MIDDLEWARE]
+CORS_ALLOWED_ORIGINS = ["https://invitacion.tu-dominio.com", "http://localhost:5173"]
+CORS_ALLOW_HEADERS = [*default_headers, "authorization"]   # from corsheaders.defaults import default_headers
+```
+
+Si usas DRF con `SessionAuthentication`, los `POST` anónimos necesitan estar exentos de CSRF (o usa solo la
+autenticación por token).
+
+### Frontend
+
+En el `.env` del frontend:
+
+```
+VITE_API_URL=https://api.tu-dominio.com
+```
+
+Sin barra final. Vacía = API simulada.
+
+```
+VITE_DEBUG=false
+```
+
+Solo para pruebas locales (`true` habilita `&reiniciar` en el enlace para borrar la respuesta simulada). En
+producción, `false` o sin definir.
+
+---
+
+## 8. Seguridad y privacidad
+
+- Solo **HTTPS**.
+- **Rate limit** en el `GET` (p. ej. 30/min por IP) para que no se puedan probar códigos de invitación al azar.
+- OTP: 6 dígitos, 10 min, 5 intentos, 30 s entre envíos, 5 envíos por hora, guardado con hash, de un solo uso.
+- Token de respuesta: corto (30 min), firmado y ligado a la invitación.
+- El código de invitación no contiene datos, pero da acceso a la invitación: no lo dejes en logs públicos.
+- Anula el código (`activa=False`) si un invitado avisa que su enlace se filtró, y genera uno nuevo.
+- Borra o anonimiza los datos **30 días después del evento** (punto 5 de la política de privacidad).

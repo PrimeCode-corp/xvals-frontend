@@ -1,0 +1,132 @@
+/* Sección "Confirma tu asistencia" (réplica de "Libro de cuento · Formulario PC"). */
+
+/* Campos del formulario */
+.xf-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.xf-label{font-family:'Cinzel',serif;font-size:10px;font-weight:700;letter-spacing:.16em;color:#8E2A55;text-transform:uppercase}
+.xf-label em{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:500;font-size:14px;letter-spacing:0;text-transform:none;color:#8A5A6E}
+.xf-input{box-sizing:border-box;width:100%;height:40px;border:1px solid #E2B3C4;border-radius:12px;background:rgba(255,255,255,.88);padding:0 14px;font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:600;color:#4A2235;outline:none;transition:border-color .2s,box-shadow .2s;-webkit-appearance:none;appearance:none}
+.xf-input::placeholder{color:#A9798C;font-weight:500;font-style:italic}
+.xf-input:focus{border-color:#C2577F;box-shadow:0 0 0 3px rgba(194,87,127,.18)}
+/* Campos que ya vienen con los datos de la invitación: bloqueados */
+.xf-input[readonly],.xf-input:disabled{background:rgba(246,232,238,.75);border-style:dashed;border-color:#DDB0C1;color:#7A4A5E;cursor:not-allowed;opacity:1}
+.xf-input[readonly]:focus{border-color:#DDB0C1;box-shadow:none}
+.xf-sel:has(select:disabled) svg{opacity:.35}
+/* Campo con dato pendiente o inválido */
+.xf-field{position:relative}
+.xf-input[aria-invalid=true]{border-color:#C9577A;background:#FFF7F9;box-shadow:0 0 0 3px rgba(201,87,122,.14)}
+.xf-chip input[aria-invalid=true] + span{border-color:#C9577A;box-shadow:0 0 0 3px rgba(201,87,122,.14)}
+/* En "Recibir confirmación por" el globito va bajo las opciones */
+fieldset > .xf-aviso{left:212px}
+.xf-ok input[aria-invalid=true] + span{border-color:#C9577A;box-shadow:0 0 0 3px rgba(201,87,122,.18)}
+/* Globito con el aviso, bajo el campo y con flechita */
+.xf-aviso{position:absolute;left:8px;top:calc(100% + 6px);z-index:6;display:flex;align-items:center;gap:6px;padding:4px 11px 4px 8px;border-radius:9px;border:1px solid #EBB2C4;background:#FFF8FA;color:#A3305F;font-family:'Cormorant Garamond',serif;font-size:14.5px;font-weight:700;font-style:italic;line-height:1.1;white-space:nowrap;box-shadow:0 6px 14px rgba(110,40,70,.16);pointer-events:none;animation:fAviso .25s cubic-bezier(.2,.9,.3,1.3) both}
+.xf-aviso::before{content:'';position:absolute;top:-5px;left:16px;width:8px;height:8px;background:#FFF8FA;border-left:1px solid #EBB2C4;border-top:1px solid #EBB2C4;transform:rotate(45deg)}
+.xf-aviso-der{left:auto;right:8px}.xf-aviso-der::before{left:auto;right:16px}
+/* En el consentimiento el globito va arriba (abajo está el botón) */
+.xf-ok .xf-aviso,.xf-tutor .xf-aviso{left:-4px;top:auto;bottom:calc(100% + 6px)}
+.xf-ok .xf-aviso::before,.xf-tutor .xf-aviso::before{top:auto;bottom:-5px;left:12px;transform:rotate(225deg)}
+@keyframes fAviso{from{opacity:0;transform:translateY(-4px) scale(.96)}to{opacity:1;transform:none}}
+.xf-input[type=number]::-webkit-inner-spin-button,.xf-input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.xf-input[type=number]{-moz-appearance:textfield}
+.xf-sel{position:relative}.xf-sel svg{position:absolute;right:12px;top:50%;margin-top:-7px;pointer-events:none}
+.xf-tel{position:relative}.xf-tel span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:600;color:#8E2A55}.xf-tel .xf-input{padding-left:50px}
+
+/* ¿Nos acompañarás? */
+.xf-att{position:relative;flex:1;cursor:pointer}
+.xf-att input,.xf-chip input,.xf-ok input{position:absolute;opacity:0;width:1px;height:1px}
+.xf-att span{display:flex;align-items:center;justify-content:center;gap:10px;height:46px;border-radius:14px;border:1.5px solid #E2B3C4;background:rgba(255,255,255,.7);font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:700;color:#7A3A55;transition:all .2s}
+/* Hover: se eleva un poco, se tiñe de rosa y el corazón late */
+.xf-att:hover span{border-color:#C2577F;background:#FFF1F5;color:#8E2A55;transform:translateY(-2px);box-shadow:0 8px 16px rgba(158,53,97,.16),inset 0 0 0 1px rgba(194,87,127,.35)}
+.xf-att:hover span svg{animation:hPulse .9s ease-in-out infinite}
+.xf-att:active span{transform:translateY(0) scale(.98);box-shadow:0 3px 8px rgba(158,53,97,.14)}
+.xf-att:hover input:checked + span{background:linear-gradient(135deg,#CC628A,#A63A67);color:#fff;box-shadow:0 10px 20px rgba(158,53,97,.36)}
+@media (prefers-reduced-motion: reduce){.xf-att:hover span{transform:none}.xf-att:hover span svg{animation:none}}
+.xf-att input:checked + span{background:linear-gradient(135deg,#C2577F,#9E3561);border-color:#9E3561;color:#fff;box-shadow:0 8px 18px rgba(158,53,97,.3)}
+.xf-att input:focus-visible + span,.xf-chip input:focus-visible + span,.xf-ok input:focus-visible + span{outline:2px solid #C2577F;outline-offset:3px}
+
+/* Canal de confirmación */
+.xf-chip{position:relative;cursor:pointer}
+.xf-chip span{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #E2B3C4;background:rgba(255,255,255,.75);font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700;color:#7A3A55;transition:all .2s}
+.xf-chip input:checked + span{background:#FBE3EC;border-color:#C2577F;color:#8E2A55;box-shadow:inset 0 0 0 1px #C2577F}
+
+/* Consentimiento */
+.xf-ok{position:relative;display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.xf-ok > span:not(.xf-aviso){flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid #C2577F;background:#fff;display:grid;place-items:center;margin-top:2px}
+.xf-ok > span:not(.xf-aviso) svg{opacity:0;transition:opacity .15s}.xf-ok input:checked + span{background:#C2577F}.xf-ok input:checked + span svg{opacity:1}
+
+/* Enviar */
+.xf-btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 32px;border:0;border-radius:999px;cursor:pointer;font-family:'Cinzel',serif;font-weight:700;font-size:15px;letter-spacing:.14em;color:#fff;background:linear-gradient(90deg,#B4446F,#D46A93,#B4446F);background-size:220% 100%;box-shadow:0 10px 22px rgba(158,53,97,.35),inset 0 0 0 2px rgba(255,255,255,.35);animation:hShine 4s linear infinite}
+.xf-btn:hover{filter:brightness(1.06)}
+.xf-btn:focus-visible{outline:2px solid #8E2A55;outline-offset:4px}
+.xf-btn:disabled{cursor:wait;filter:saturate(.7)}
+
+/* Los campos entran uno tras otro */
+.xf-stag>*{animation:vRise .6s cubic-bezier(.2,.8,.2,1) both}
+.xf-stag>*:nth-child(1){animation-delay:.64s}
+.xf-stag>*:nth-child(2){animation-delay:.73s}
+.xf-stag>*:nth-child(3){animation-delay:.82s}
+.xf-stag>*:nth-child(4){animation-delay:.91s}
+.xf-stag>*:nth-child(5){animation-delay:1s}
+.xf-stag>*:nth-child(6){animation-delay:1.09s}
+.xf-stag>*:nth-child(7){animation-delay:1.18s}
+.xf-stag>*:nth-child(8){animation-delay:1.27s}
+.xf-stag>*:nth-child(9){animation-delay:1.36s}
+
+/* Carruaje que llega rodando detrás del pergamino */
+@keyframes vCarr{from{opacity:0;transform:translateX(-260px) rotate(-2deg)}70%{opacity:1;transform:translateX(10px) rotate(1deg)}to{opacity:1;transform:translateX(0) rotate(0)}}
+/* Pergamino que se desenrolla desde el centro (rodillos a los lados) */
+@keyframes fRollL{0%{transform:translateX(33.5%)}100%{transform:translateX(0)}}
+@keyframes fUnroll{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 11% 0 16.5%)}}
+@keyframes fRollR{from{transform:translateX(-39%)}to{transform:translateX(0)}}
+@keyframes fDropIn{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fIn{from{opacity:0}to{opacity:1}}
+/* Rosas que cubren el regalo y salen volando para descubrirlo */
+@keyframes fRoseOut{0%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--r))}15%{transform:translate(-50%,-50%) scale(1.08) rotate(var(--r))}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.55) rotate(calc(var(--r) + var(--sp)))}}
+@keyframes fFrameIn{0%{opacity:0;transform:translateY(-36px) scale(.82) rotate(-3deg)}60%{opacity:1}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+@keyframes fGrowX{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+/* Mensaje de "respuesta enviada" */
+@keyframes fPop{0%{opacity:0;transform:scale(.85)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
+
+/* Bloque amarrado: no se anima como un solo hijo; sus campos siguen entrando uno tras otro */
+.xf-stag>.xf-bloque{animation:none}
+.xf-bloque>div>*{animation:vRise .6s cubic-bezier(.2,.8,.2,1) both}
+.xf-bloque>div>*:nth-child(1){animation-delay:.73s}
+.xf-bloque>div>*:nth-child(2){animation-delay:.82s}
+.xf-bloque>div>*:nth-child(3){animation-delay:.91s}
+.xf-bloque>div>*:nth-child(4){animation-delay:1s}
+.xf-bloque>div>*:nth-child(5){animation-delay:1.09s}
+.xf-bloque>div>*:nth-child(6){animation-delay:1.18s}
+.xf-bloque>div>*:nth-child(7){animation-delay:1.36s}
+
+/* Lazo: las cintas se tienden desde el centro, el moño aparece; al elegir, se desata y se recoge */
+@keyframes lzAtaX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes lzAtaY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes lzSueltaX{from{transform:scaleX(1);opacity:1}to{transform:scaleX(0);opacity:0}}
+@keyframes lzSueltaY{from{transform:scaleY(1);opacity:1}to{transform:scaleY(0);opacity:0}}
+@keyframes lzMono{0%{opacity:0;transform:scale(.3) rotate(-25deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes lzDesata{0%{opacity:1;transform:scale(1) rotate(0)}35%{transform:scale(1.15) rotate(-8deg)}100%{opacity:0;transform:scale(.2) rotate(40deg) translateY(-30px)}}
+/* La fila con un aviso queda encima de la siguiente (cada fila anima su propio transform) */
+.xf-bloque>div>*:has(.xf-aviso){position:relative;z-index:6}
+
+/* Texto de la política de privacidad: barra de desplazamiento discreta */
+.xf-politica{scrollbar-width:thin;scrollbar-color:#E2A9BC transparent}
+
+/* Opciones de asistencia más amplias */
+.xf-att-grande span{height:54px;font-size:20px}
+/* Mensaje en varias líneas */
+textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-height:1.3}
+/* Campos que aparecen al abrir el candado: entran uno tras otro */
+.xf-campos>*{animation:vRise .45s cubic-bezier(.2,.8,.2,1) both}
+.xf-campos>*:nth-child(2){animation-delay:.06s}
+.xf-campos>*:nth-child(3){animation-delay:.12s}
+.xf-campos>*:nth-child(4){animation-delay:.18s}
+.xf-campos>*:nth-child(5){animation-delay:.24s}
+.xf-campos>*:nth-child(6){animation-delay:.3s}
+.xf-campos>*:has(.xf-aviso){position:relative;z-index:6}
+/* El candado se abre y se desvanece hacia arriba */
+@keyframes cdAbre{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.12) rotate(-6deg)}100%{opacity:0;transform:translateY(-18px) scale(.85) rotate(4deg)}}
+
+/* "Cómo llegar": indicación activa según data-paso (0–3) y llegada (4) */
+.mp-pasos[data-paso="0"] li:nth-child(1),.mp-pasos[data-paso="1"] li:nth-child(2){background:#FBE3EC;color:#6B2440}
+.mp-pasos[data-paso="0"] li:nth-child(1) span,.mp-pasos[data-paso="1"] li:nth-child(2) span{background:#C2577F;color:#fff}
+.mp-pasos[data-paso="2"] .mp-llegaste{color:#8E2A55}

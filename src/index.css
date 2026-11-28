@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --font-cinzel: 'Cinzel', serif;
+  --font-pinyon: 'Pinyon Script', cursive;
+  --font-cormorant: 'Cormorant Garamond', serif;
+
+  --color-tinta: #6B2B45;
+  --color-frambuesa: #9E2E58;
+  --color-ciruela: #8E2A55;
+  --color-rubi: #A8355D;
+  --color-oro: #8A5A12;
+  --color-oro-claro: #B8862F;
+}
+
+@layer base {
+  /* Mismo fondo que el hero: es lo que se ve a través del velo de entrada. */
+  body {
+    background:
+      radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 0 0 / 40px 40px,
+      radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 20px 20px / 40px 40px,
+      linear-gradient(170deg, #f6bfd0 0%, #f0a7be 50%, #f4b7ca 100%) fixed;
+  }
+  a {
+    color: #8E2A55;
+  }
+  a:hover {
+    color: #6B1838;
+  }
+}

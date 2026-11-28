@@ -1,0 +1,24 @@
+/* Guirnalda que crece de izquierda a derecha. */
+@keyframes vGrowL{from{clip-path:inset(0 100% 0 0);opacity:0}15%{opacity:1}to{clip-path:inset(0 0 0 0);opacity:1}}
+@keyframes vFade{from{opacity:0}to{opacity:1}}
+@keyframes vRise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+/* Prenda que cae al gancho y se mece hasta quedar quieta. */
+@keyframes vDrop{0%{opacity:0;transform:translateY(-70px) rotate(0)}35%{opacity:1;transform:translateY(0) rotate(-6deg)}55%{transform:rotate(4deg)}72%{transform:rotate(-2deg)}86%{transform:rotate(1deg)}100%{opacity:1;transform:rotate(0)}}
+@keyframes vIdle{0%,100%{transform:rotate(-0.8deg)}50%{transform:rotate(0.8deg)}}
+/* Prenda prohibida: entra deslizándose, recibe el sello y se va (ciclo de 12.8s, una de cuatro prendas). */
+@keyframes vNo{0%{opacity:0;transform:translateX(170px) rotate(12deg)}3.75%{opacity:1}6.875%{transform:translateX(0) rotate(-7deg)}9.375%{transform:translateX(0) rotate(4deg)}11.875%{transform:translateX(0) rotate(-2deg)}14.375%{transform:translateX(0) rotate(1deg)}16.25%,21.875%{opacity:1;transform:translateX(0) rotate(0)}25.625%{opacity:0;transform:translateX(0) translateY(-26px) rotate(0)}100%{opacity:0;transform:translateX(170px)}}
+@keyframes vStamp{0%,10%{opacity:0;transform:scale(2.4) rotate(-24deg)}12%{opacity:1;transform:scale(.9) rotate(-9deg)}13.25%{transform:scale(1.04) rotate(-9deg)}14.25%,21.875%{opacity:1;transform:scale(1) rotate(-9deg)}25%,100%{opacity:0;transform:scale(1) rotate(-9deg)}}
+@keyframes vCap{0%,6.25%{opacity:0;transform:translateY(6px)}8.75%,21.875%{opacity:1;transform:translateY(0)}25%,100%{opacity:0;transform:translateY(0)}}
+/* Muestra de tela que cae y queda prendida con su alfiler (inclinación en --r). */
+@keyframes vPop{0%{opacity:0;transform:translateY(-18px) scale(.6) rotate(var(--r))}60%{opacity:1;transform:translateY(2px) scale(1.06) rotate(var(--r))}100%{opacity:1;transform:translateY(0) scale(1) rotate(var(--r))}}
+/* Pájaros que cruzan la sección de lado a lado. */
+@keyframes vFlap{from{background-position:0 0}to{background-position:100% 0}}
+@keyframes vFly1{0%{left:-120px;top:150px}25%{top:110px}50%{top:170px}75%{top:120px}100%{left:calc(100% + 120px);top:140px}}
+@keyframes vFly2{0%{left:-120px;top:330px}30%{top:290px}60%{top:350px}100%{left:calc(100% + 120px);top:300px}}
+/* Pétalos: caen (contenedor) mientras se mecen y giran (pétalo). */
+@keyframes vCae{from{transform:translateY(-60px)}to{transform:translateY(calc(max(720px,100svh) + 60px))}}
+@keyframes vVaiven{0%,100%{transform:translateX(-24px) rotate(-30deg) rotateX(0deg)}50%{transform:translateX(24px) rotate(40deg) rotateX(65deg)}}
+/* Chispa que sale disparada una vez (--dx, --dy). */
+@keyframes vChispa{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}
+/* La misma, repetida en cada sello (ciclo de 3.2s: estalla al inicio y descansa). */
+@keyframes vChispaCiclo{0%{opacity:0;transform:translate(0,0) scale(.3)}4%{opacity:1}28%,100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}

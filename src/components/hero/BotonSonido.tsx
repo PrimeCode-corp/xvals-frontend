@@ -1,0 +1,35 @@
+import { useState } from 'react'
+import { estaSilenciado, silenciar } from './sonidos'
+
+/** Botón flotante para silenciar / reactivar la música y los efectos. */
+export function BotonSonido() {
+  const [mudo, setMudo] = useState(estaSilenciado)
+
+  const alternar = () => {
+    silenciar(!mudo)
+    setMudo(!mudo)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={alternar}
+      aria-label={mudo ? 'Activar sonido' : 'Silenciar sonido'}
+      aria-pressed={mudo}
+      title={mudo ? 'Activar sonido' : 'Silenciar sonido'}
+      className="fixed right-5 bottom-5 z-20 grid size-11 cursor-pointer place-items-center rounded-full border-[1.5px] border-[rgba(213,122,142,0.7)] bg-[rgba(255,246,249,0.72)] text-frambuesa shadow-[0_6px_16px_rgba(158,46,88,0.22),inset_0_0_0_3px_rgba(255,255,255,0.45)] backdrop-blur-[6px] transition-transform duration-200 hover:scale-105 animate-[hFade_1s_ease_1.2s_both]"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" fillOpacity="0.18" />
+        {mudo ? (
+          <path d="M16 9.5l5 5M21 9.5l-5 5" />
+        ) : (
+          <>
+            <path d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+            <path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8" />
+          </>
+        )}
+      </svg>
+    </button>
+  )
+}

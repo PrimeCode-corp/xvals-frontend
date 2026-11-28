@@ -1,0 +1,1072 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { img } from '../hero/assets'
+import { Destello, Mariposa } from '../hero/Decor'
+import '../hero/hero.css'
+import { candado, carruaje, centelleo, desenrollar, polvoDeHada, respuestaEnviada, rosasVuelan } from '../hero/sonidos'
+import { useEnPantalla, useVisto, VUELOS_DER, VUELOS_IZQ, type Vuelo } from '../vestimenta/animacion'
+import '../vestimenta/vestimenta.css'
+import { conf } from './assets'
+import { Ficha, ModalConfirmarEnvio, Renglon, type Verificacion } from './ConfirmarEnvio'
+import { enlaceSoporte, telefonoVisible } from './soporte'
+import { ModalPolitica } from './Politica'
+import { ModalUbicacion } from './Ubicacion'
+import { ModalQrYape } from './QrYape'
+import { EDAD_AUTORIZA, ModalTutor, type Tutor } from './Tutor'
+import './confirmar.css'
+import { EVENTO, QUINCEANERA } from '../../datos'
+import { nombreInvitado } from '../../invitacion'
+import { useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
+import { ErrorApi, enviarRespuesta, type DetalleRespuesta, type RespuestaApi } from '../../api'
+
+/*
+ * Réplica de "Libro de cuento · Formulario PC".
+ * El contenido (formulario + regalo + datos del evento) se diseñó en un lienzo de 1196px con medidas fijas:
+ * se conservan y el lienzo se escala para caber en pantallas bajas o angostas.
+ */
+
+const ANCHO = 1196
+const ALTO = 730
+/** Alto de la columna derecha: regalo (368) + separación (4) + "Te esperamos" (349). */
+const ALTO_COLUMNA = 368 + 4 + 349
+/**
+ * El formulario va del borde del marco del regalo (≈30px bajo el tope de su caja; la corona sobresale)
+ * hasta el pie de los rodillos del pergamino (≈336px dentro de su caja de 349), para que ambas columnas
+ * se vean del mismo alto. Medido sobre las imágenes (marco-regalo / pergamino).
+ */
+const FORM_DESDE = 30
+const FORM_HASTA = 368 + 4 + 336
+/** La columna derecha queda centrada en el lienzo. */
+const COLUMNA_TOP = (ALTO - ALTO_COLUMNA) / 2
+/** El lienzo se centra en el espacio que queda bajo este margen (como `top:20px` del diseño). */
+const MARGEN_SUP = 20
+
+
+/** Destellos: [posición, tamaño px, duración, retraso]. */
+const DESTELLOS: [CSSProperties, number, string, string][] = [
+  [{ left: '13%', top: '40%' }, 16, '2.6s', '0s'],
+  [{ left: '30%', top: '12%' }, 12, '3s', '0.8s'],
+  [{ left: '33%', top: '74%' }, 14, '2.2s', '1.4s'],
+  [{ right: '13%', top: '44%' }, 18, '2.8s', '0.4s'],
+  [{ right: '31%', top: '18%' }, 12, '2.4s', '1.1s'],
+  [{ right: '30%', top: '80%' }, 14, '3.2s', '0.2s'],
+  [{ left: '18%', top: '8%' }, 10, '2.7s', '1.8s'],
+  [{ right: '18%', top: '6%' }, 10, '2.5s', '0.6s'],
+]
+
+/**
+ * Rosas que cubren el regalo y salen volando para descubrirlo:
+ * [giro°, dx, dy, giro extra°, espejo, left%, top%, ancho, alto, tono°, saturación, brillo, retraso s].
+ */
+type Rosa = [number, number, number, number, 0 | 1, number, number, number, number, number, number, number, number]
+const ROSAS: Rosa[] = [
+  [168, -229, -331, -133, 0, -0.3, 0.6, 147, 143, 0, 1.01, 1.05, 1.27],
+  [163, -205, -342, -147, 0, 15.1, 1.0, 129, 125, 0, 1.08, 0.99, 1.25],
+  [106, -125, -322, -219, 0, 29.1, -3.0, 123, 120, 0, 1.00, 0.95, 1.27],
+  [105, -46, -373, -250, 0, 43.2, -3.9, 119, 115, 10, 1.14, 0.99, 1.21],
+  [97, 23, -242, -139, 0, 54.6, 1.3, 142, 138, 0, 0.87, 1.04, 1.36],
+  [69, 102, -298, -120, 0, 69.5, 0.6, 131, 127, 18, 0.94, 1.05, 1.39],
+  [231, 140, -273, -228, 0, 84.0, -1.1, 145, 141, -14, 0.97, 0.96, 1.27],
+  [133, 211, -350, -241, 1, 98.3, 1.4, 116, 112, 0, 0.94, 0.98, 1.24],
+  [226, -277, -166, -179, 0, 4.2, 27.3, 121, 117, 0, 1.00, 0.98, 1.27],
+  [326, -150, -181, -138, 1, 19.3, 23.9, 130, 126, 18, 1.03, 0.98, 1.39],
+  [97, -73, -153, -133, 1, 34.6, 22.0, 116, 112, 10, 1.14, 1.02, 1.34],
+  [13, -13, -161, -123, 0, 47.6, 25.8, 120, 116, 10, 0.87, 0.98, 1.51],
+  [132, 57, -244, 169, 0, 58.5, 20.7, 131, 127, 0, 1.11, 1.00, 1.45],
+  [225, 137, -111, -210, 1, 76.7, 28.6, 135, 131, 10, 1.07, 0.99, 1.57],
+  [302, 226, -173, -187, 0, 90.7, 25.8, 130, 127, 0, 1.00, 1.02, 1.31],
+  [108, 312, -212, 190, 0, 106.1, 22.6, 115, 112, 10, 1.05, 0.97, 1.25],
+  [317, -235, -12, -190, 1, -0.4, 53.1, 147, 143, 0, 1.06, 1.05, 1.52],
+  [99, -241, -68, 220, 0, 12.9, 46.7, 131, 127, 18, 0.99, 0.96, 1.62],
+  [255, -119, 3, -177, 1, 25.8, 53.7, 116, 113, -14, 0.92, 0.97, 1.56],
+  [227, -68, -24, 156, 1, 40.1, 51.3, 131, 127, 10, 1.01, 0.95, 1.78],
+  [341, 29, -57, -177, 0, 55.5, 52.8, 134, 130, 10, 0.89, 1.00, 1.84],
+  [205, 120, -8, -150, 1, 72.2, 54.1, 128, 124, 0, 1.14, 1.01, 1.73],
+  [308, 207, -48, 228, 1, 87.5, 48.2, 147, 143, 0, 0.92, 1.05, 1.54],
+  [247, 268, -107, 252, 0, 99.6, 45.4, 134, 130, 0, 1.08, 1.00, 1.45],
+  [59, -227, 75, -163, 1, 3.9, 78.3, 135, 131, 18, 1.01, 1.01, 1.23],
+  [218, -191, 30, -189, 0, 16.1, 75.4, 133, 129, 0, 1.13, 1.00, 1.43],
+  [89, -67, 80, 193, 1, 34.7, 78.0, 129, 125, 10, 1.04, 1.05, 1.33],
+  [70, -23, 71, -207, 0, 44.2, 77.8, 116, 112, 18, 0.89, 1.01, 1.34],
+  [157, 54, 85, -241, 1, 59.2, 72.0, 134, 130, 0, 1.01, 1.04, 1.51],
+  [267, 172, 102, -151, 1, 75.7, 78.6, 123, 120, 0, 0.89, 0.98, 1.49],
+  [300, 229, 106, -133, 1, 90.6, 72.6, 118, 115, -14, 1.12, 1.06, 1.40],
+  [181, 329, 115, 141, 0, 101.3, 75.1, 142, 137, 0, 0.90, 0.97, 1.24],
+  [48, -217, 178, 192, 1, -1.3, 101.7, 135, 131, 18, 0.96, 1.02, 1.29],
+  [129, -201, 186, -165, 1, 11.5, 97.0, 129, 126, 10, 1.02, 0.97, 1.22],
+  [101, -130, 238, 139, 0, 29.1, 98.4, 142, 138, 18, 1.06, 1.03, 1.27],
+  [25, -27, 138, -152, 1, 44.4, 99.1, 140, 136, -14, 0.95, 1.02, 1.41],
+  [360, 46, 238, -136, 0, 57.6, 100.3, 129, 125, 0, 0.93, 0.99, 1.22],
+  [35, 90, 183, 255, 1, 68.7, 97.0, 128, 124, 0, 1.04, 1.04, 1.32],
+  [16, 171, 281, -180, 0, 83.2, 101.0, 142, 137, -14, 1.01, 1.02, 1.31],
+  [202, 295, 277, -202, 1, 99.2, 97.9, 138, 134, 10, 1.08, 0.99, 1.34],
+  [26, 210, 57, -126, 0, 89.8, 74.8, 105, 102, 10, 0.89, 1.06, 1.28],
+  [73, -129, 50, -214, 0, 24.5, 70.6, 56, 54, -14, 1.04, 1.03, 1.47],
+  [264, -74, 96, 158, 0, 36.4, 74.4, 79, 77, 18, 1.06, 0.97, 1.49],
+  [316, -130, -141, -207, 0, 27.9, 23.9, 74, 72, 18, 0.93, 1.03, 1.34],
+  [172, 207, -214, -232, 0, 91.3, 16.1, 104, 101, 18, 1.10, 1.03, 1.30],
+  [235, -27, 86, -180, 1, 44.4, 74.7, 63, 61, 0, 0.99, 0.99, 1.44],
+  [108, 18, -91, -217, 0, 54.4, 43.2, 99, 97, -14, 0.93, 0.97, 1.71],
+  [205, -76, 107, 151, 1, 35.8, 72.6, 79, 76, 18, 0.92, 0.99, 1.59],
+  [266, -86, -147, -145, 1, 36.6, 36.3, 63, 61, -14, 1.09, 0.97, 1.66],
+  [23, -281, -170, -246, 1, 5.8, 15.9, 76, 73, 0, 0.88, 1.04, 1.22],
+  [275, -39, 96, -189, 1, 42.2, 71.2, 102, 99, 0, 1.06, 1.05, 1.52],
+  [300, -61, 142, -232, 1, 41.1, 82.6, 101, 98, 10, 1.12, 0.98, 1.35],
+  [153, -163, 42, -162, 1, 16.2, 63.5, 85, 82, 0, 1.12, 1.03, 1.43],
+  [66, -278, -59, -182, 0, 1.7, 48.1, 71, 69, 10, 0.90, 1.03, 1.55],
+  [175, -127, -29, -188, 1, 31.2, 54.8, 89, 87, 0, 0.92, 0.96, 1.60],
+  [237, 199, 241, 232, 0, 79.8, 97.6, 71, 69, 18, 1.11, 1.00, 1.36],
+  [229, 151, -202, -120, 1, 77.2, 14.5, 73, 71, 0, 1.10, 0.96, 1.38],
+  [30, -93, 67, -229, 1, 27.0, 71.7, 89, 87, 0, 1.01, 1.01, 1.46],
+  [200, -206, 115, -135, 1, 15.8, 83.2, 61, 59, 10, 1.07, 1.04, 1.29],
+  [85, -203, -102, -246, 0, 12.2, 44.5, 96, 94, 10, 1.13, 1.03, 1.45],
+  [72, 227, 120, 183, 0, 95.4, 75.5, 66, 64, 0, 0.89, 0.96, 1.31],
+  [213, 76, 6, 177, 0, 67.8, 70.8, 87, 85, 10, 1.13, 0.97, 1.41],
+  [224, -172, -242, -212, 1, 20.5, 14.8, 89, 87, 0, 0.93, 0.97, 1.33],
+  [284, -113, -92, 197, 0, 30.7, 44.1, 81, 79, 18, 1.00, 1.01, 1.62],
+  [204, -178, 174, -187, 0, 19.8, 93.4, 75, 73, -14, 0.95, 1.05, 1.29],
+  [86, -79, -92, 204, 0, 36.1, 46.3, 57, 56, 0, 0.94, 1.05, 1.62],
+]
+
+/** Escala del lienzo para que quepa en la sección (nunca mayor que el diseño). */
+function useEscala(ref: RefObject<HTMLElement | null>) {
+  const [escala, setEscala] = useState(1)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect
+      setEscala(Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return escala
+}
+
+/** Sonidos de la entrada (s desde que la sección entra en pantalla). */
+function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
+  useEffect(() => {
+    if (!visto) return
+    const timers: number[] = []
+    const en = (s: number, f: () => void) =>
+      timers.push(window.setTimeout(() => { if (enPantalla.current) f() }, s * 1000))
+    en(0.3, () => polvoDeHada({ dur: 0.9, panDesde: -0.6, panHasta: -0.1 })) // título del formulario
+    en(1.25, () => rosasVuelan({ pan: 0.4 })) // las rosas descubren el regalo
+    en(1.2, () => desenrollar({ dur: 1.3, pan: 0.4 })) // pergamino de "Te esperamos"
+    en(2.2, () => carruaje({ dur: 1.7, pan: 0.45 })) // llega el carruaje
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [visto, enPantalla])
+}
+
+function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) {
+  return (
+    <div className="absolute" style={style}>
+      {vuelos.map((v) => (
+        <div key={v.path} className="absolute top-0 left-0" style={{ width: v.w, height: v.h, animation: `${v.path} ${v.dur} ease-in-out ${v.delay} infinite` }}>
+          <div className="relative size-full perspective-[160px]" style={{ animation: 'hTilt 3.2s ease-in-out infinite alternate' }}>
+            <Mariposa src={v.src} flap={v.flap} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Fondo: luz, arco, nubes, ramos, mariposas y destellos. */
+function Decoracion() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {/* Viñeteado: se desvanece arriba para empatar con el borde inferior de la sección anterior */}
+      <div className="absolute inset-0"
+        style={{
+          background: 'radial-gradient(ellipse 70% 85% at 50% 48%, rgba(255, 246, 249, 0.75) 0%, rgba(255, 246, 249, 0.2) 45%, rgba(200, 90, 135, 0.22) 100%)',
+          maskImage: 'linear-gradient(to top, #000 calc(100% - 240px), transparent)',
+        }} />
+      <div className="absolute top-[70px] bottom-[40px] left-[calc(50%-480px)] w-[960px] rounded-[480px_480px_28px_28px] border-[1.5px] border-[rgba(196,98,138,0.55)]"
+        style={{
+          boxShadow: 'inset 0 0 0 10px rgba(255, 255, 255, 0.22), inset 0 0 0 11.5px rgba(196, 98, 138, 0.35)',
+          background: 'radial-gradient(ellipse at 50% 35%, rgba(255, 250, 252, 0.7), rgba(255, 250, 252, 0.15) 70%)',
+        }} />
+      <img loading="lazy" decoding="async" src={img.mono} alt="" className="absolute top-[62px] left-[calc(50%-17px)] h-[36px] w-[34px]" />
+      <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -bottom-[3%] -left-[4%] w-[min(25vw,360px)] opacity-95" />
+      <div className="absolute bottom-[2%] left-[1.5%] w-[min(16vw,230px)] rotate-8">
+        <img loading="lazy" decoding="async" src={img.decorIzq} alt="" className="w-full origin-[20%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 11s ease-in-out infinite' }} />
+      </div>
+      <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -bottom-[5%] -left-[2%] w-[min(16vw,230px)]" style={{ transform: 'scaleX(-1)' }} />
+      <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] -bottom-[4%] w-[min(24vw,345px)] opacity-95" style={{ transform: 'scaleX(-1)' }} />
+      <div className="absolute right-[1.5%] bottom-[2%] w-[min(16vw,230px)] -rotate-8">
+        <img loading="lazy" decoding="async" src={img.decorDer} alt="" className="w-full origin-[80%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 10s ease-in-out infinite' }} />
+      </div>
+      <Enjambre vuelos={VUELOS_IZQ} style={{ left: '1%', top: '22%', width: '5%', height: '40%' }} />
+      <Enjambre vuelos={VUELOS_DER} style={{ left: '94%', top: '20%', width: '5%', height: '30%' }} />
+      {DESTELLOS.map(([pos, size, dur, delay], i) => (
+        <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />
+      ))}
+      {/* Nubes de arriba (volteadas) */}
+      <div className="absolute inset-0 z-1">
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(720px,100svh))] w-[min(25vw,360px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[2%] top-[calc(-0.09*max(720px,100svh))] w-[min(16vw,230px)]" style={{ transform: 'scale(-1,-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] top-[calc(-0.06*max(720px,100svh))] w-[min(24vw,345px)] opacity-95" style={{ transform: 'scale(-1,-1)' }} />
+      </div>
+    </div>
+  )
+}
+
+/** Ícono en círculo rosado (regalo, Yape, fecha, hora, lugar). */
+function Icono({ children }: { children: ReactNode }) {
+  return (
+    <span className="grid size-7 flex-none place-items-center rounded-full bg-[#FBE3EC] shadow-[inset_0_0_0_1px_#EBB8C9]">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#9E3561" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </span>
+  )
+}
+
+function Dato({ icono, children, tam = 16 }: { icono: ReactNode; children: ReactNode; tam?: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Icono>{icono}</Icono>
+      <span className="font-cormorant leading-[1.15] font-bold text-[#6B2440]" style={{ fontSize: tam }}>{children}</span>
+    </div>
+  )
+}
+
+
+/** Reglas de los campos que el invitado completa: devuelven el mensaje si algo falta o no es válido. */
+/** Largo máximo del mensaje para la quinceañera. */
+const LARGO_MENSAJE = 150
+const LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+$/
+const REGLAS: Record<string, (v: string) => string | null> = {
+  nombres: (v) => {
+    if (!v) return 'Escribe tus nombres'
+    if (!LETRAS.test(v)) return 'Usa solo letras'
+    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
+  },
+  ap_paterno: (v) => {
+    if (!v) return 'Falta tu apellido paterno'
+    if (!LETRAS.test(v)) return 'Usa solo letras'
+    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
+  },
+  edad: (v) => {
+    if (!v) return 'Cuéntanos tu edad'
+    const n = Number(v)
+    return Number.isInteger(n) && n >= 1 && n <= 120 ? null : 'Escribe una edad entre 1 y 120'
+  },
+  ap_materno: (v) => {
+    if (!v) return 'Falta tu apellido materno'
+    if (!LETRAS.test(v)) return 'Usa solo letras'
+    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
+  },
+  alergias: (v) => (v.length > 120 ? 'Máximo 120 caracteres' : null),
+  mensaje: (v) => (v.length > LARGO_MENSAJE ? `Máximo ${LARGO_MENSAJE} caracteres` : null),
+  consentimiento: (v) => (v ? null : 'Necesitamos tu autorización para registrar tu respuesta'),
+}
+/** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
+const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'alergias', 'mensaje', 'consentimiento']
+
+/** Globito bajo el campo con lo que falta, con una flechita que apunta al campo. */
+function Aviso({ campo, texto, derecha = false }: { campo: string; texto?: string; derecha?: boolean }) {
+  if (!texto) return null
+  return (
+    <span id={`${campo}-aviso`} className={`xf-aviso ${derecha ? 'xf-aviso-der' : ''}`}>
+      <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#C2577F" /><path d="M12 7v6.2M12 16.6v.2" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></svg>
+      {texto}
+    </span>
+  )
+}
+
+const CORAZON = 'M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z'
+
+
+/**
+ * Modal para confirmar que no asistirá: explica qué pasa al confirmar y permite dejar un mensaje.
+ * Se muestra en un portal (fuera del lienzo escalado) para que siempre tenga su tamaño real.
+ */
+function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConfirmar: (mensaje: string) => void; onVolver: () => void; /** Había confirmado que asistía. */ yaConfirmo?: boolean }) {
+  const [mensaje, setMensaje] = useState('')
+  const volver = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    volver.current?.focus()
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && onVolver()
+    window.addEventListener('keydown', tecla)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', tecla)
+      document.body.style.overflow = overflow
+    }
+  }, [onVolver])
+
+  const esquina = (transform: string, pos: string) => (
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-9 ${pos}`} style={{ transform }} />
+  )
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+      onClick={(e) => e.target === e.currentTarget && onVolver()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="no-asistire-titulo" aria-describedby="no-asistire-texto"
+        className="relative w-full max-w-[460px] rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-8 pb-7 text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+        style={{ background: 'linear-gradient(180deg, #FFFBF6, #FFF4F0)', animation: 'fPop .45s cubic-bezier(.2,.9,.3,1.2) both' }}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
+        {esquina('none', 'top-2.5 left-2.5')}
+        {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
+        {esquina('scaleY(-1)', 'bottom-2.5 left-2.5')}
+        {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
+        <h3 id="no-asistire-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] font-normal text-[#8E2A55]">¿No podrás acompañarnos?</h3>
+        <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
+        <p id="no-asistire-texto" className="mx-auto mt-3 mb-0 max-w-[360px] font-cormorant text-[18px] leading-snug font-semibold text-[#5E2A3F]">
+          {yaConfirmo ? (
+            <>Tu asistencia está confirmada. Si continúas, la cambiaremos a <b className="text-[#8E2A55]">no asistirás</b> a los XV años
+              de {QUINCEANERA.nombre} y la familia liberará tu lugar. Antes verificaremos que eres tú con un código.</>
+          ) : (
+            <>Al confirmar, registraremos que <b className="text-[#8E2A55]">no asistirás</b> a los XV años de {QUINCEANERA.nombre}.
+              No necesitas llenar el resto del formulario: solo verificaremos que eres tú con un código.</>
+          )}
+        </p>
+        <p className="mx-auto mt-2 mb-0 max-w-[360px] font-cormorant text-[15px] leading-snug text-[#8A5A6E] italic">
+          Si luego cambias de opinión, podrás volver a responder desde aquí.
+        </p>
+        <div className="xf-field mt-4 text-left">
+          <label className="xf-label" htmlFor="mensaje_no">Mensaje para {QUINCEANERA.nombre} <em>(opcional)</em></label>
+          <input className="xf-input" id="mensaje_no" type="text" placeholder="Unas palabras para ella…" maxLength={LARGO_MENSAJE} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <button ref={volver} type="button" onClick={onVolver}
+            className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
+            Volver
+          </button>
+          <button type="button" onClick={() => onConfirmar(mensaje.trim())} className="xf-btn h-11! px-6! text-[12px]!">
+            No podré asistir
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+
+/** Formulario de confirmación. Aún sin envío a un servidor: valida y muestra el agradecimiento. */
+function Formulario() {
+  const [asiste, setAsiste] = useState<boolean | null>(null)
+  const [lazo, setLazo] = useState<'atado' | 'soltando' | 'suelto'>('atado')
+  const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviado'>('editando')
+  /** Modal de "no podré asistir": guarda la respuesta que había antes, para volver a ella si se cancela. */
+  const [confirmarNo, setConfirmarNo] = useState<{ antes: boolean | null } | null>(null)
+  const primeraOpcion = useRef<HTMLInputElement>(null)
+  const formulario = useRef<HTMLFormElement>(null)
+  /** Datos que vinieron cifrados en el enlace: esos campos quedan bloqueados; el resto se completa a mano. */
+  const inv = useInvitado()
+  const bloqueado: Record<string, boolean> = {
+    nombres: !!inv.nombres,
+    ap_paterno: !!inv.apPaterno,
+    // El apellido materno se pide siempre (viene relleno si ya lo conocemos) y siempre se envía.
+    ap_materno: false,
+  }
+
+  const elegir = (valor: boolean) => {
+    if (!valor) {
+      // No se desata el lazo: primero se confirma en el modal.
+      setConfirmarNo({ antes: asiste })
+      setAsiste(false)
+      return
+    }
+    setAsiste(true)
+    if (lazo !== 'atado') return
+    setLazo('soltando')
+    candado({ retraso: 0.05 })
+    centelleo({ retraso: 0.3, pan: -0.35 })
+    window.setTimeout(() => setLazo('suelto'), 650)
+  }
+
+  const codigo = useCodigoInvitacion()
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+  /**
+   * Envía la respuesta a Django. Los datos bloqueados (los que vinieron de la API) no se envían: Django ya los tiene
+   * por el código; solo van los campos que el invitado completó o eligió.
+   */
+  /**
+   * Verificación por código (OTP): da el permiso para responder. Se reutiliza mientras esté vigente; se olvida si
+   * Django avisa que ya se usó (`otp_vigente: false`) o lo rechaza (401), y entonces se pide otro código.
+   */
+  const [verificacion, setVerificacion] = useState<Verificacion | null>(null)
+  /** Última verificación hecha: sus datos y su canal se siguen mostrando en la tarjeta aunque el permiso ya se haya usado. */
+  const [verificada, setVerificada] = useState<Verificacion | null>(null)
+  const guardarVerificacion = (v: Verificacion) => {
+    setVerificacion(v)
+    setVerificada(v)
+  }
+  /**
+   * Respuesta rechazada por permiso usado o vencido (401 con `pedir_otp`): se conserva lo que escribió, se muestra el
+   * aviso de Django y, tras verificar un código nuevo, se reenvía la misma respuesta.
+   */
+  const [reverificar, setReverificar] = useState<{
+    datos: Record<string, FormDataEntryValue>
+    aviso: string
+    contacto?: { whatsapp?: string | null; correo?: string | null }
+  } | null>(null)
+  /** Ya respondió: al volver a abrir el enlace (viene de la API) o recién ahora. */
+  const [respondida, setRespondida] = useState<'si' | 'no' | null>(inv.respuesta?.asistencia ?? null)
+  /** Detalle de su respuesta (edad, alergias, mensaje): lo conocemos al enviarla o tras verificar. */
+  const [detalle, setDetalle] = useState<DetalleRespuesta | null>(null)
+  const [verDatos, setVerDatos] = useState(false)
+  /** Quien dijo "no podré asistir" puede volver al formulario y confirmar (vuelve con el candado cerrado). */
+  const volverAResponder = () => {
+    setRespondida(null)
+    setDetalle(null)
+    setEstado('editando')
+    setAsiste(null)
+    setLazo('atado')
+    setErrores({})
+    setFaltan(false)
+    setErrorEnvio(null)
+  }
+  /** Apellido materno que escribió al responder (si la invitación no lo tenía), para mostrar su nombre completo. */
+  const [apMaternoEnviado, setApMaternoEnviado] = useState<string | null>(null)
+  /**
+   * Datos con los que confirmó ("si") en esta visita: si luego dice que no y vuelve a confirmar, se reenvían tal cual
+   * en vez de pedírselos otra vez.
+   */
+  const [confirmacionAnterior, setConfirmacionAnterior] = useState<Record<string, string> | null>(null)
+  /**
+   * Ya tiene datos registrados: los envió en esta visita, o Django avisa que confirmó antes (`datos_registrados`) y
+   * reutiliza los de su última confirmación si el "si" llega sin ellos.
+   */
+  const tieneDatos = !!confirmacionAnterior || !!inv.datosRegistrados
+  /** Sin datos registrados: vuelve al formulario con «¡Ahí estaré!» ya elegido (el lazo se desata como al tocarlo). */
+  const confirmarConFormulario = () => {
+    volverAResponder()
+    setAsiste(true)
+    setLazo('soltando')
+    candado({ retraso: 0.05 })
+    centelleo({ retraso: 0.3, pan: -0.35 })
+    window.setTimeout(() => setLazo('suelto'), 650)
+  }
+  /**
+   * "¡Sí podré asistir!" después de haber dicho que no:
+   * - con datos registrados, pide el código (OTP) y al verificarse actualiza la asistencia de inmediato (reenvía los
+   *   de esta visita; si no los tenemos, Django reutiliza los de su última confirmación);
+   * - sin datos, abre el formulario con «¡Ahí estaré!» elegido, sin código: se pide al enviarlo, como la primera vez.
+   */
+  const [reconfirmar, setReconfirmar] = useState(false)
+  const siPodreAsistir = () => {
+    setErrorEnvio(null)
+    if (tieneDatos) setReconfirmar(true)
+    else confirmarConFormulario()
+  }
+  const alVerificarReconfirmacion = (v: Verificacion) => {
+    guardarVerificacion(v)
+    setReconfirmar(false)
+    void registrar({ ...(confirmacionAnterior ?? {}), asistencia: 'si' }, v.token)
+  }
+  const registrar = async (datos: Record<string, FormDataEntryValue>, token: string) => {
+    const respuesta: RespuestaApi = { codigo, asistencia: datos.asistencia === 'no' ? 'no' : 'si' }
+    for (const [campo, valor] of Object.entries(datos)) {
+      if (campo === 'asistencia' || bloqueado[campo]) continue
+      const v = String(valor).trim()
+      if (v) respuesta[campo] = v
+    }
+    setErrorEnvio(null)
+    setEstado('enviando')
+    try {
+      const r = await enviarRespuesta(respuesta, token)
+      // El permiso ya se usó: un cambio de respuesta tendrá que pedir otro código.
+      if (r?.otp_vigente === false) setVerificacion(null)
+      setEstado('enviado')
+      setRespondida(respuesta.asistencia)
+      if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
+      if (respuesta.asistencia === 'si') {
+        const campos: Record<string, string> = {}
+        for (const [campo, valor] of Object.entries(respuesta)) if (campo !== 'codigo' && campo !== 'asistencia' && valor) campos[campo] = valor
+        // Sin campos (Django reutilizó los anteriores): se conserva lo que ya sabíamos.
+        if (Object.keys(campos).length) setConfirmacionAnterior(campos)
+      }
+      setDetalle({ asistencia: respuesta.asistencia, edad: respuesta.edad ?? null, alergias: respuesta.alergias ?? null, mensaje: respuesta.mensaje ?? null })
+      respuestaEnviada()
+    } catch (e) {
+      setEstado('editando')
+      if (e instanceof ErrorApi && e.status === 401) {
+        // Permiso usado o vencido: se vuelve a la pantalla del código con lo que ya escribió, y al verificar se
+        // reenvía la misma respuesta.
+        setVerificacion(null)
+        const aviso = [e.datos.advertencia, e.datos.error].find((t): t is string => typeof t === 'string' && !!t.trim())
+        const contacto = e.datos.contacto && typeof e.datos.contacto === 'object'
+          ? (e.datos.contacto as { whatsapp?: string | null; correo?: string | null })
+          : undefined
+        setReverificar({ datos, aviso: aviso ?? 'Para enviar tu respuesta necesitamos verificar otra vez que eres tú.', contacto })
+      } else if (e instanceof ErrorApi && e.status === 400 && respuesta.asistencia === 'si' && !respuesta.edad) {
+        // Se intentó reutilizar sus datos y Django no los tiene: se le piden en el formulario.
+        volverAResponder()
+        setErrorEnvio('Necesitamos que completes tus datos para confirmar tu asistencia.')
+      } else setErrorEnvio('No pudimos enviar tu respuesta. Revisa tu conexión e inténtalo de nuevo.')
+    }
+  }
+
+  const [errores, setErrores] = useState<Record<string, string>>({})
+  /** Se intentó enviar con datos pendientes: muestra el resumen junto al botón. */
+  const [faltan, setFaltan] = useState(false)
+  const boton = useRef<HTMLButtonElement>(null)
+  /** Campo enfocado: solo él muestra su globito (los demás quedan marcados en rojo, sin encimarse). */
+  const [activo, setActivo] = useState<string | null>(null)
+  const [verPolitica, setVerPolitica] = useState(false)
+  const [largoMensaje, setLargoMensaje] = useState(0)
+  /** Menores de 14 años: la autorización la da su madre, padre o tutor (política, punto 6). */
+  /**
+   * Edad: lo que va escribiendo (`edadEscrita`) y la edad "terminada" (`edad`), que es la que decide si es menor.
+   * Se confirma 700 ms después de la última tecla o al salir del campo, para que al escribir "25" no aparezca
+   * por un instante la autorización de menores por el "2".
+   */
+  const [edadEscrita, setEdadEscrita] = useState('')
+  const [edad, setEdad] = useState('')
+  useEffect(() => {
+    if (edadEscrita === edad) return
+    const t = window.setTimeout(() => setEdad(edadEscrita), 700)
+    return () => window.clearTimeout(t)
+  }, [edadEscrita, edad])
+  const esMenor = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) < EDAD_AUTORIZA
+  const menor = esMenor(edad)
+  const [tutor, setTutor] = useState<Tutor | null>(null)
+  const [verTutor, setVerTutor] = useState(false)
+  /** Datos listos para enviar, a la espera de que confirme el compromiso en el modal. */
+  const [porEnviar, setPorEnviar] = useState<Record<string, FormDataEntryValue> | null>(null)
+  const AVISO_TUTOR = 'Falta la autorización de tu madre, padre o tutor'
+
+  const regla = (campo: string, valor: string, esMenorAhora = menor) => {
+    if (bloqueado[campo]) return null
+    let error = REGLAS[campo](valor)
+    // Menor de 14: la autorización debe darla su madre, padre o tutor (no vale la casilla propia).
+    if (campo === 'consentimiento' && esMenorAhora && valor !== 'tutor') error = AVISO_TUTOR
+    return error
+  }
+  const revisar = (campo: string, valor: string) => {
+    const error = regla(campo, valor.trim())
+    setErrores((antes) => {
+      if ((antes[campo] ?? null) === error) return antes
+      const nuevos = { ...antes }
+      if (error) nuevos[campo] = error
+      else delete nuevos[campo]
+      return nuevos
+    })
+  }
+  /** Props de validación de un campo: revisa al salir de él y, si ya tenía aviso, mientras se corrige. */
+  const validacion = (campo: string) => ({
+    name: campo,
+    'aria-invalid': errores[campo] ? true : undefined,
+    'aria-describedby': errores[campo] ? `${campo}-aviso` : undefined,
+    onFocus: () => setActivo(campo),
+    onBlur: (e: { currentTarget: { value: string } }) => {
+      revisar(campo, e.currentTarget.value)
+      setActivo(null)
+    },
+    onChange: (e: { currentTarget: { value: string } }) => { if (errores[campo]) revisar(campo, e.currentTarget.value) },
+  })
+
+  const enviar = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    const datos = new FormData(form)
+    const edadActual = String(datos.get('edad') ?? '').trim()
+    if (edadActual !== edad) setEdad(edadActual)
+    const nuevos: Record<string, string> = {}
+    for (const campo of ORDEN_CAMPOS) {
+      // La edad se toma de lo escrito (por si envía con Enter antes de que se confirme).
+      const error = regla(campo, String(datos.get(campo) ?? '').trim(), esMenor(String(datos.get('edad') ?? '').trim()))
+      if (error) nuevos[campo] = error
+    }
+    setErrores(nuevos)
+    const primero = ORDEN_CAMPOS.find((c) => nuevos[c])
+    if (primero) {
+      setFaltan(true)
+      form.querySelector<HTMLElement>(`[name="${primero}"]:not([type=hidden]), [data-campo="${primero}"]`)?.focus()
+      boton.current?.animate(
+        [{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }],
+        { duration: 420, easing: 'ease-out' },
+      )
+      return
+    }
+    setFaltan(false)
+    setPorEnviar(Object.fromEntries(datos))
+  }
+  const pendientes = Object.keys(errores).length
+
+  const volverDelModal = () => {
+    setAsiste(confirmarNo?.antes ?? null)
+    setConfirmarNo(null)
+  }
+  /** "No podré asistir" también se verifica con el código antes de registrarse. */
+  const confirmarQueNo = (mensaje: string) => {
+    setConfirmarNo(null)
+    setPorEnviar({ asistencia: 'no', ...(mensaje ? { mensaje } : {}) })
+  }
+
+
+
+  const esquina = (transform: string, pos: string) => (
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-[46px] ${pos}`} style={{ transform }} />
+  )
+
+  return (
+    <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
+      className="relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+      // Mismo alto visible que el regalo + "Te esperamos" (simetría): el título queda arriba y los campos se centran en el resto.
+      style={{ minHeight: FORM_HASTA - FORM_DESDE, marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
+      {esquina('none', 'top-2.5 left-2.5')}
+      {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
+      {esquina('scaleY(-1)', 'bottom-2.5 left-2.5')}
+      {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
+      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute -top-[38px] -left-[34px] h-[78px] w-[240px]" style={{ animation: 'vGrowL 1.4s cubic-bezier(.3,.7,.2,1) .5s both' }} />
+      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute -top-[38px] -right-[34px] h-[78px] w-[240px]" style={{ transform: 'scaleX(-1)', animation: 'vGrowL 1.4s cubic-bezier(.3,.7,.2,1) .5s both' }} />
+
+      <div className="text-center">
+        <h2 id="confirmar-titulo" className="m-0 font-pinyon text-[44px] leading-none font-normal text-[#8E2A55]" style={{ animation: 'fIn .9s ease .35s both' }}>
+          {respondida === 'si' ? 'Asistencia confirmada' : respondida === 'no' ? 'Respuesta registrada' : 'Confirma tu asistencia'}
+        </h2>
+        <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[26.6px] w-[190px]" style={{ animation: 'fGrowX 1s ease .5s both' }} />
+      </div>
+
+      {respondida ? (
+        <div role="status" className="my-auto flex flex-col items-center gap-1.5 text-center" style={{ animation: 'fPop .6s ease both' }}>
+          {estado === 'enviado' ? (
+            <p className="m-0 font-pinyon text-[30px] leading-none text-[#8E2A55]">{respondida === 'si' ? '¡Gracias por confirmar!' : '¡Gracias por avisarnos!'}</p>
+          ) : (
+            <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="#C2577F" /></svg>
+          )}
+          <p className="m-0 font-cormorant text-[23px] leading-tight font-bold text-[#6B2440] italic">
+            {[inv.nombres, inv.apPaterno, apMaternoEnviado || inv.apMaterno].filter(Boolean).join(' ')}
+          </p>
+          <p className="m-0 max-w-[440px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
+            {respondida === 'si' ? (
+              <>Te esperamos el <b className="text-[#8E2A55]">{EVENTO.diaSemana.toLowerCase()} {EVENTO.dia} de {EVENTO.mes}</b> a las{' '}
+                <b className="text-[#8E2A55]">{EVENTO.hora}</b> en <b className="text-[#8E2A55]">{EVENTO.lugar}</b>.</>
+            ) : (
+              <>Registramos que no podrás asistir. ¡Te extrañaremos en la fiesta!</>
+            )}
+          </p>
+          {/* A dónde llegó la confirmación: el mismo medio con el que se verificó, enmascarado */}
+          {estado === 'enviado' && verificada && inv.contacto?.[verificada.canal] && (
+            <p className="m-0 max-w-[440px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
+              Te enviamos la confirmación a tu {verificada.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
+              <b className="whitespace-nowrap text-[#8E2A55] not-italic">
+                {verificada.canal === 'whatsapp' ? `+51 ${inv.contacto.whatsapp}` : inv.contacto.correo}
+              </b>
+              .
+            </p>
+          )}
+
+          {/* Datos: solo tras verificar con código; se muestran aquí mismo */}
+          {verificada ? (
+            <div className="w-full max-w-[380px]" style={{ animation: 'fIn .5s ease both' }}>
+              <Ficha compacta>
+                {detalle?.edad && <Renglon etiqueta="Edad" valor={`${detalle.edad} años`} />}
+                {verificada.datos.tipo_doc && verificada.datos.documento && <Renglon etiqueta={verificada.datos.tipo_doc} valor={verificada.datos.documento} />}
+                {verificada.datos.correo && <Renglon etiqueta="Correo" valor={verificada.datos.correo} />}
+                {verificada.datos.telefono && (
+                  <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificada.datos.telefono)} />
+                )}
+                {detalle?.alergias && <Renglon etiqueta="Alergias" valor={detalle.alergias} />}
+                {detalle?.mensaje && <Renglon etiqueta="Mensaje" valor={`“${detalle.mensaje}”`} />}
+              </Ficha>
+            </div>
+          ) : (
+            <div className="mt-1 flex flex-col items-center gap-1">
+              <button type="button" onClick={() => setVerDatos(true)}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-5 font-cinzel text-[11px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F]">
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+                </svg>
+                Ver mis datos
+              </button>
+              <span className="font-cormorant text-[14px] text-[#8A5A6E] italic">Por seguridad, te enviaremos un código para verificar que eres tú.</span>
+            </div>
+          )}
+
+          {/* Cambiar la respuesta:
+              - dijo que no: "¡Sí podré asistir!". Si ya tiene datos registrados pide el código y confirma (sin formulario);
+                si nunca los dio, abre el formulario con «¡Ahí estaré!» ya elegido, sin código hasta enviarlo;
+              - ya confirmó asistencia: los cambios los hace soporte (WhatsApp con el mensaje ya escrito). */}
+          {respondida === 'no' ? (
+            <div className="mt-2 flex flex-col items-center gap-1.5">
+              <button type="button" onClick={siPodreAsistir} disabled={estado === 'enviando'}
+                className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60">
+                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
+                {estado === 'enviando' ? 'Enviando…' : '¡Sí podré asistir!'}
+              </button>
+              <span className="max-w-[360px] font-cormorant text-[14px] leading-snug text-[#8A5A6E] italic">
+                {tieneDatos
+                  ? 'Te enviaremos un código para verificar que eres tú y usaremos los datos que ya nos diste.'
+                  : 'Completa tus datos para confirmar tu asistencia.'}
+              </span>
+            </div>
+          ) : (
+            <a target="_blank" rel="noopener noreferrer"
+              href={enlaceSoporte(nombreInvitado(inv) || 'un invitado', codigo,
+                `Quiero cambiar mi respuesta de asistencia a los XV años de ${QUINCEANERA.nombre} (ahora figura: asistiré).`)}
+              className="mt-2 font-cinzel text-[11px] font-bold tracking-[.14em] text-[#9E3561] underline underline-offset-4 hover:text-[#6B1838]">
+              Editar mi respuesta
+            </a>
+          )}
+          {/* Ya confirmó pero ya no podrá ir: confirma en el modal y se verifica con código si su verificación venció */}
+          {respondida === 'si' && (
+            <button type="button" onClick={() => setConfirmarNo({ antes: true })}
+              className="mt-1.5 h-9 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-5 font-cinzel text-[11px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] hover:bg-[#FFF1F5]">
+              No podré asistir
+            </button>
+          )}
+          {errorEnvio && (
+            <p role="alert" className="m-0 mt-1 max-w-[420px] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">{errorEnvio}</p>
+          )}
+          {reconfirmar && (
+            <ModalConfirmarEnvio modo="reconfirmar" asistencia="si" respuesta={{}} codigo={codigo} verificacion={null}
+              onVerificado={alVerificarReconfirmacion}
+              onConfirmar={() => setReconfirmar(false)}
+              onVolver={() => setReconfirmar(false)} />
+          )}
+          {verDatos && (
+            <ModalConfirmarEnvio modo="ver" asistencia={respondida} respuesta={{}} codigo={codigo} verificacion={null}
+              onVerificado={(v) => {
+                guardarVerificacion(v)
+                if (v.respuesta) setDetalle(v.respuesta)
+                setVerDatos(false)
+              }}
+              onConfirmar={() => setVerDatos(false)}
+              onVolver={() => setVerDatos(false)} />
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="xf-stag flex flex-1 flex-col gap-4 pt-1">
+            {/* Para quién es: los datos que ya conocemos se muestran como dedicatoria, no como campos bloqueados */}
+            {(inv.nombres || inv.apPaterno) && (
+              <div className="text-center">
+                <p className="m-0 font-cinzel text-[10px] font-bold tracking-[.24em] text-[#B0874A] uppercase">Invitación para</p>
+                <p className="m-0 mt-0.5 font-cormorant text-[25px] leading-tight font-bold text-[#6B2440] italic">
+                  {[inv.nombres, inv.apPaterno, inv.apMaterno].filter(Boolean).join(' ')}
+                </p>
+              </div>
+            )}
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="xf-label mx-auto mb-2 text-center">¿Nos acompañarás? *</legend>
+              <div className="flex gap-3">
+                <label className="xf-att xf-att-grande">
+                  <input ref={primeraOpcion} type="radio" name="asistencia" value="si" required checked={asiste === true} onChange={() => elegir(true)} />
+                  <span><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>¡Ahí estaré!</span>
+                </label>
+                <label className="xf-att xf-att-grande">
+                  <input type="radio" name="asistencia" value="no" checked={asiste === false} onChange={() => elegir(false)} />
+                  <span>No podré asistir</span>
+                </label>
+              </div>
+            </fieldset>
+
+            {lazo !== 'suelto' ? (
+              /* Candado: el resto del formulario se abre al elegir (como el libro del inicio) */
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 pb-4 text-center">
+                <button type="button" aria-label="Elige una opción para continuar" onClick={() => primeraOpcion.current?.focus()}
+                  className="cursor-pointer border-0 bg-transparent p-0">
+                  <img loading="lazy" decoding="async" src={lazo === 'soltando' ? img.candadoAbierto : img.candadoCerrado} alt="" aria-hidden="true"
+                    className="h-[104px] w-auto drop-shadow-[0_10px_12px_rgba(110,40,70,0.25)]"
+                    style={{ animation: lazo === 'soltando' ? 'cdAbre .65s ease both' : 'hFloat 4s ease-in-out infinite' }} />
+                </button>
+                <p className="m-0 max-w-[330px] font-cormorant text-[17px] leading-snug text-[#8A5A6E] italic"
+                  style={{ animation: lazo === 'soltando' ? 'fIn .3s ease reverse both' : undefined }}>
+                  Elige «¡Ahí estaré!» o «No podré asistir» para abrir tu formulario.
+                </p>
+              </div>
+            ) : (
+              <div className="xf-campos flex flex-col gap-3.5">
+                {(!bloqueado.nombres || !bloqueado.ap_paterno) && (
+                  <div className="flex gap-3">
+                    {!bloqueado.nombres && (
+                      <div className="xf-field flex-1">
+                        <label className="xf-label" htmlFor="nombres">Nombres *</label>
+                        <input className="xf-input" id="nombres" type="text" placeholder="Tus nombres" required maxLength={60} autoComplete="given-name" {...validacion('nombres')} />
+                        <Aviso campo="nombres" texto={activo === 'nombres' ? errores.nombres : undefined} />
+                      </div>
+                    )}
+                    {!bloqueado.ap_paterno && (
+                      <div className="xf-field flex-1">
+                        <label className="xf-label" htmlFor="ap_paterno">Ap. paterno *</label>
+                        <input className="xf-input" id="ap_paterno" type="text" placeholder="Paterno" required maxLength={40} autoComplete="family-name" {...validacion('ap_paterno')} />
+                        <Aviso campo="ap_paterno" texto={activo === 'ap_paterno' ? errores.ap_paterno : undefined} />
+                      </div>
+                    )}
+                  </div>
+                )}
+                {/* items-end: las etiquetas con «(opcional)» son más altas; así los campos quedan a la misma altura */}
+                <div className="flex items-end gap-3">
+                  <div className="xf-field" style={{ flex: '0 0 110px' }}>
+                    <label className="xf-label" htmlFor="edad">Edad *</label>
+                    <input className="xf-input" id="edad" type="text" inputMode="numeric" maxLength={3} placeholder="—" required {...validacion('edad')}
+                      onChange={(e) => {
+                        const v = e.currentTarget.value.replace(/\D/g, '')
+                        if (v !== e.currentTarget.value) e.currentTarget.value = v
+                        setEdadEscrita(v)
+                        if (errores.edad) revisar('edad', v)
+                        // Al cambiar de grupo de edad, el aviso de autorización pendiente ya no aplica.
+                        if (errores.consentimiento) setErrores(({ consentimiento: _, ...resto }) => resto)
+                      }}
+                      onBlur={(e) => {
+                        // Al salir del campo la edad se da por terminada sin esperar.
+                        setEdad(e.currentTarget.value)
+                        revisar('edad', e.currentTarget.value)
+                        setActivo(null)
+                      }} />
+                    <Aviso campo="edad" texto={activo === 'edad' ? errores.edad : undefined} />
+                  </div>
+                  {/* Siempre se pide; si la invitación ya lo trae, viene escrito y se puede corregir */}
+                  <div className="xf-field flex-1">
+                    <label className="xf-label" htmlFor="ap_materno">Apellido materno *</label>
+                    <input className="xf-input" id="ap_materno" type="text" placeholder="Tu apellido materno" required maxLength={40} autoComplete="additional-name"
+                      defaultValue={inv.apMaterno ?? ''} {...validacion('ap_materno')} />
+                    <Aviso campo="ap_materno" texto={activo === 'ap_materno' ? errores.ap_materno : undefined} />
+                  </div>
+                </div>
+                <div className="xf-field">
+                  <label className="xf-label" htmlFor="alergias">Alergias o restricciones <em>(opcional)</em></label>
+                  <input className="xf-input" id="alergias" type="text" placeholder="Ej.: mariscos, sin gluten" maxLength={120} {...validacion('alergias')} />
+                  <Aviso campo="alergias" texto={activo === 'alergias' ? errores.alergias : undefined} />
+                </div>
+                <div className="xf-field">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label className="xf-label" htmlFor="mensaje">Unas palabras para {QUINCEANERA.nombre} <em>(opcional)</em></label>
+                    <span aria-live="polite" className={`font-cormorant text-[13px] italic ${largoMensaje >= LARGO_MENSAJE ? 'font-bold text-[#A3305F]' : 'text-[#A9798C]'}`}>
+                      {largoMensaje}/{LARGO_MENSAJE}
+                    </span>
+                  </div>
+                  <textarea className="xf-input" id="mensaje" rows={2} placeholder="Escríbele un deseo para su gran noche…" maxLength={LARGO_MENSAJE} {...validacion('mensaje')}
+                    onInput={(e) => setLargoMensaje(e.currentTarget.value.length)} />
+                  <Aviso campo="mensaje" texto={activo === 'mensaje' ? errores.mensaje : undefined} />
+                </div>
+                {menor ? (
+                  <div className="xf-tutor relative flex items-center gap-3">
+                    {tutor && (
+                      <>
+                        <input type="hidden" name="consentimiento" value="tutor" />
+                        <input type="hidden" name="tutor_parentesco" value={tutor.parentesco} />
+                        <input type="hidden" name="tutor_nombre" value={tutor.nombre} />
+                        <input type="hidden" name="tutor_dni" value={tutor.dni} />
+                      </>
+                    )}
+                    <span className={`grid size-[22px] flex-none place-items-center rounded-md border-[1.5px] ${tutor ? 'border-[#C2577F] bg-[#C2577F]' : errores.consentimiento ? 'border-[#C9577A] bg-white shadow-[0_0_0_3px_rgba(201,87,122,.18)]' : 'border-[#C2577F] bg-white'}`}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke={tutor ? '#fff' : '#C2577F'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        {tutor ? <path d="M5 12.5l4.4 4.4L19 7.5" /> : <><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" /><path d="M12 8.5v4M12 15.8v.2" /></>}
+                      </svg>
+                    </span>
+                    <p className="m-0 flex-1 font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F]">
+                      {tutor ? (
+                        <>Autorizado por <b className="text-[#8E2A55]">{tutor.nombre}</b> ({tutor.parentesco.toLowerCase()}, DNI {tutor.dni}).</>
+                      ) : (
+                        <>Eres menor de {EDAD_AUTORIZA} años: tu madre, padre o tutor debe autorizar el uso de tus datos (Ley N.° 29733).</>
+                      )}{' '}
+                      <a href="#privacidad" className="font-bold text-[#9E3561] underline" onClick={(e) => { e.preventDefault(); setVerPolitica(true) }}>Ver política</a> *
+                    </p>
+                    <button type="button" data-campo="consentimiento" onClick={() => setVerTutor(true)}
+                      aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
+                      onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)}
+                      className={`h-9 flex-none cursor-pointer rounded-full border-[1.5px] px-4 font-cinzel text-[10.5px] font-bold tracking-[.1em] transition-colors ${tutor ? 'border-[#E2B3C4] bg-white/80 text-[#8E2A55] hover:border-[#C2577F]' : 'border-[#9E3561] bg-[#C2577F] text-white hover:bg-[#B4446F]'}`}>
+                      {tutor ? 'Cambiar' : 'Autorizar'}
+                    </button>
+                    <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
+                  </div>
+                ) : (
+                  <label className="xf-ok">
+                    <input type="checkbox" name="consentimiento" required aria-invalid={errores.consentimiento ? true : undefined} aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
+                      onChange={(e) => revisar('consentimiento', e.currentTarget.checked ? 'on' : '')}
+                      onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)} />
+                    <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+                    <em className="font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F] not-italic">
+                      Autorizo el uso de mis datos para gestionar mi asistencia (Ley N.° 29733).{' '}
+                      <a href="#privacidad" className="font-bold text-[#9E3561] underline"
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setVerPolitica(true) }}>Ver política</a> *
+                    </em>
+                    <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
+                  </label>
+                )}
+                <div className="relative mt-1 text-center">
+                  <button ref={boton} type="submit" className="xf-btn" disabled={estado === 'enviando'}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
+                    {estado === 'enviando' ? 'Enviando…' : 'Enviar respuesta'}
+                  </button>
+                  {/* En el flujo (no superpuesto): al aparecer, el formulario crece y no pisa el filete del borde */}
+                  <p role="status" aria-live="polite" className={`m-0 font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic ${(faltan && pendientes > 0) || errorEnvio ? 'mt-2' : ''}`}>
+                    {faltan && pendientes > 0
+                      ? pendientes === 1 ? 'Te falta 1 dato: revisa el campo marcado.' : `Te faltan ${pendientes} datos: revisa los campos marcados.`
+                      : errorEnvio}
+                  </p>
+                </div>
+              </div>
+            )}
+            {verTutor && (
+              <ModalTutor menor={nombreInvitado(inv) || 'quien recibe esta invitación'} inicial={tutor} onVerPolitica={() => setVerPolitica(true)}
+                onCancelar={() => setVerTutor(false)}
+                onGuardar={(t) => {
+                  setTutor(t)
+                  setVerTutor(false)
+                  revisar('consentimiento', 'tutor')
+                }} />
+            )}
+            {verPolitica && <ModalPolitica onCerrar={() => setVerPolitica(false)} />}
+          </div>
+        </>
+      )}
+      {/* Modales de "no podré asistir" y de verificación: sirven tanto en el formulario como en la tarjeta de respuesta */}
+      {confirmarNo && <ModalNoAsistire onConfirmar={confirmarQueNo} onVolver={volverDelModal} yaConfirmo={respondida === 'si'} />}
+      {reverificar && (
+        <ModalConfirmarEnvio modo="reverificar" asistencia={reverificar.datos.asistencia === 'no' ? 'no' : 'si'} respuesta={reverificar.datos}
+          codigo={codigo} verificacion={null} aviso={reverificar.aviso} contacto={reverificar.contacto}
+          onVerificado={(v) => {
+            guardarVerificacion(v)
+            const { datos } = reverificar
+            setReverificar(null)
+            void registrar(datos, v.token)
+          }}
+          onConfirmar={() => setReverificar(null)}
+          onVolver={() => setReverificar(null)} />
+      )}
+      {porEnviar && (
+        <ModalConfirmarEnvio asistencia={porEnviar.asistencia === 'no' ? 'no' : 'si'} respuesta={porEnviar} codigo={codigo}
+          verificacion={verificacion} onVerificado={guardarVerificacion}
+          onVolver={() => {
+            // Si se arrepiente de "no podré asistir", vuelve a como estaba (con el lazo, si seguía atado).
+            if (porEnviar.asistencia === 'no') setAsiste(lazo === 'suelto' ? true : null)
+            setPorEnviar(null)
+          }}
+          onConfirmar={(token) => {
+            void registrar(porEnviar, token)
+            setPorEnviar(null)
+          }} />
+      )}
+    </form>
+  )
+}
+
+/** Espera a leer el enlace antes de montar el formulario (los datos bloqueados son valores iniciales). */
+function FormularioListo() {
+  const estado = useEstadoInvitado()
+  if (estado.estado === 'cargando') return <div className="w-[620px] flex-none" />
+  return <Formulario />
+}
+
+/** Marco de "Tu regalo": cubierto de rosas que salen volando para descubrir el QR de Yape. */
+function Regalo() {
+  const [verQr, setVerQr] = useState(false)
+  return (
+    <section aria-label="Regalo" className="relative h-[368px] w-[540px] origin-[50%_60%]" style={{ animation: 'fFrameIn .9s cubic-bezier(.2,.9,.3,1.15) .25s both' }}>
+      <div aria-hidden="true" className="absolute top-[21.5%] right-[10.5%] bottom-[19.5%] left-[13%] rounded-[10px] bg-[#FBF6E9] shadow-[0_14px_26px_rgba(110,40,70,0.18)]" />
+      <div className="absolute top-[114px] left-[116px] flex w-[346px] items-center justify-center gap-[30px]" style={{ animation: 'fIn .6s ease 1.6s both' }}>
+        <div className="flex-none">
+          <div className="font-pinyon text-[36px] leading-none text-[#8E2A55]">Tu regalo</div>
+          <div className="mt-1 font-cinzel text-[10px] font-bold tracking-[.18em] text-[#8E2A55]">{EVENTO.regaloObligatorio ? 'ES OBLIGATORIO' : 'ES OPCIONAL'}</div>
+          <div className="mt-2.5 flex flex-col gap-[7px]">
+            <Dato icono={<><rect x="3.5" y="9" width="17" height="11.5" rx="1.5" /><path d="M2.5 9h19M12 9v11.5" /><path d="M12 9c-1.5-3.5-5.5-4.5-6-2s3 2 6 2zM12 9c1.5-3.5 5.5-4.5 6-2s-3 2-6 2z" /></>}>En la fiesta</Dato>
+            <Dato icono={<><rect x="6.5" y="2.5" width="11" height="19" rx="2.2" /><path d="M10.5 18.5h3" /></>}>O por Yape</Dato>
+          </div>
+          <div className="mt-2 font-cormorant text-[13px] text-[#5E2A3F]">Titular: <b className="text-[#8E2A55]">{EVENTO.yapeTitular}</b></div>
+        </div>
+        <button type="button" onClick={() => setVerQr(true)} aria-label="Ampliar el código QR de Yape" title="Toca para ampliar"
+          className="group relative flex-none cursor-zoom-in rounded-xl border-0 bg-white p-1.5 shadow-[0_6px_14px_rgba(110,40,70,0.18),inset_0_0_0_1px_#E7B7C7] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
+          <img loading="lazy" decoding="async" src={conf.qrYape} alt="" className="block size-[118px]" />
+          {/* Lupa: indica que se puede ampliar */}
+          <span aria-hidden="true" className="absolute -right-2 -bottom-2 grid size-7 place-items-center rounded-full bg-[#C2577F] text-white shadow-[0_3px_8px_rgba(110,40,70,0.3)] transition-transform group-hover:scale-110">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5M10.5 8v5M8 10.5h5" /></svg>
+          </span>
+        </button>
+        {verQr && <ModalQrYape onCerrar={() => setVerQr(false)} />}
+      </div>
+      {/* Cubierta de rosas */}
+      <div aria-hidden="true" className="pointer-events-none absolute top-[20.5%] right-[9.5%] bottom-[18.5%] left-[12%] z-2 overflow-hidden rounded-xl">
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse, #F3A9BF, #E98FAA)', animation: 'fIn .6s ease 1.5s reverse both' }} />
+        {ROSAS.map(([r, dx, dy, sp, espejo, left, top, w, h, tono, sat, brillo, retraso], i) => (
+          <img loading="lazy" decoding="async" key={i} src={conf.rosa} alt="" className="absolute max-w-none"
+            style={{
+              '--r': `${r}deg`, '--dx': `${dx}px`, '--dy': `${dy}px`, '--sp': `${sp}deg`,
+              scale: espejo ? '-1 1' : undefined,
+              left: `${left}%`, top: `${top}%`, width: w, height: h,
+              filter: `hue-rotate(${tono}deg) saturate(${sat}) brightness(${brillo}) drop-shadow(0 4px 6px rgba(110,40,70,.22))`,
+              transform: `translate(-50%,-50%) rotate(${r}deg)`,
+              animation: `fRoseOut 1s cubic-bezier(.4,0,.6,1) ${retraso}s forwards`,
+            } as CSSProperties} />
+        ))}
+      </div>
+      <img loading="lazy" decoding="async" src={conf.marcoRegalo} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-3 size-full drop-shadow-[0_10px_14px_rgba(110,40,70,0.22)]" />
+    </section>
+  )
+}
+
+/** Pergamino "Te esperamos": se desenrolla y detrás llega el carruaje. */
+function Evento() {
+  const [verMapa, setVerMapa] = useState(false)
+  const rodar = '1.3s cubic-bezier(.45,0,.2,1) 1.2s both'
+  const carro = 'vCarr 2.4s cubic-bezier(.2,.8,.2,1) 2.2s both'
+  const mascara = `url(${conf.pergamino}) 0 0/100% 100% no-repeat`
+  return (
+    <section aria-label="Datos del evento" className="relative h-[349px] w-[540px] drop-shadow-[0_14px_20px_rgba(110,40,70,0.22)]" style={{ animation: 'fDropIn .7s ease .7s both' }}>
+      <img loading="lazy" decoding="async" src={conf.carruaje} alt="" aria-hidden="true" className="absolute top-[96px] left-[184px] -z-1 h-[303px] w-[440px] max-w-none" style={{ animation: carro }} />
+      <img loading="lazy" decoding="async" src={conf.pergamino} alt="" aria-hidden="true" className="absolute inset-0 size-full" style={{ clipPath: 'inset(0 11% 0 16.5%)', animation: `fUnroll ${rodar}` }} />
+      <div aria-hidden="true" className="absolute inset-0" style={{ animation: `fRollL ${rodar}` }}>
+        <img loading="lazy" decoding="async" src={conf.pergamino} alt="" className="absolute inset-0 size-full" style={{ clipPath: 'inset(0 83.5% 0 0)' }} />
+      </div>
+      <div aria-hidden="true" className="absolute inset-0" style={{ animation: `fRollR ${rodar}` }}>
+        <img loading="lazy" decoding="async" src={conf.pergamino} alt="" className="absolute inset-0 size-full" style={{ clipPath: 'inset(0 0 0 89%)' }} />
+      </div>
+      {/* El carruaje se transparenta en el papel, como tinta */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+        style={{ WebkitMask: mascara, mask: mascara, clipPath: 'inset(0 11% 0 16.5%)', animation: 'fIn .5s ease 2.4s both' }}>
+        <div className="absolute inset-0 opacity-30 mix-blend-multiply">
+          <img loading="lazy" decoding="async" src={conf.carruajeTinta} alt="" className="absolute top-[96px] left-[184px] h-[303px] w-[440px] max-w-none" style={{ animation: carro }} />
+        </div>
+      </div>
+      <div className="absolute top-[80px] right-[97px] left-[86px] flex flex-col items-center text-center" style={{ animation: 'fIn .6s ease 2.35s both' }}>
+        <div className="font-pinyon text-[36px] leading-none text-[#8E2A55]">Te esperamos</div>
+        <div className="mt-2.5 flex flex-col items-center gap-2">
+          <Dato tam={17} icono={<><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>}>{EVENTO.diaSemana} {EVENTO.dia} de {EVENTO.mes}, {EVENTO.anio}</Dato>
+          <Dato tam={17} icono={<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>}>{EVENTO.hora}</Dato>
+          <Dato tam={17} icono={<><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></>}>{EVENTO.lugar} · {EVENTO.ciudad}</Dato>
+        </div>
+        <a href={EVENTO.mapa} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.preventDefault(); setVerMapa(true) }}
+          className="mt-3 inline-flex h-[34px] items-center gap-[7px] rounded-full px-4 font-cinzel text-[11px] font-bold tracking-[.12em] text-white no-underline shadow-[0_6px_14px_rgba(158,53,97,0.3),inset_0_0_0_1.5px_rgba(255,255,255,0.35)] hover:text-white"
+          style={{ background: 'linear-gradient(90deg,#B4446F,#D46A93,#B4446F)', backgroundSize: '220% 100%', animation: 'hShine 4s linear infinite' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" strokeWidth="1.9"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg>
+          <span className="-mr-[.12em]">Ubicación</span>
+        </a>
+        {verMapa && <ModalUbicacion onCerrar={() => setVerMapa(false)} />}
+      </div>
+    </section>
+  )
+}
+
+/** Sección "Confirma tu asistencia": formulario, regalo y datos del evento. */
+export function ConfirmarAsistencia() {
+  const [ref, visto] = useVisto<HTMLElement>()
+  const escala = useEscala(ref)
+  const enPantalla = useEnPantalla(ref)
+  useSonidos(visto, enPantalla)
+
+  return (
+    <section ref={ref} id="confirmar" aria-labelledby="confirmar-titulo"
+      className="relative h-[max(720px,100svh)] overflow-hidden font-cormorant text-[#6B2B45]">
+      <Decoracion />
+      {visto ? (
+        <>
+          <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
+            <div style={{ width: ANCHO * escala, height: ALTO * escala }}>
+              <div className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, height: ALTO, transform: `scale(${escala})` }}>
+                <FormularioListo />
+                <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP }}>
+                  <Regalo />
+                  <Evento />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div aria-hidden="true" className="absolute z-2 h-[65.56px] w-[56px] bg-no-repeat"
+            style={{ backgroundImage: `url(${img.pajaros.azul})`, backgroundSize: '400% 100%', animation: 'vFlap .5s steps(4, jump-none) infinite, vFly1 26s linear 1.5s infinite backwards' }} />
+        </>
+      ) : (
+        <h2 id="confirmar-titulo" className="sr-only">Confirma tu asistencia</h2>
+      )}
+    </section>
+  )
+}
