@@ -137,7 +137,9 @@ const LIMITE_MOVIL = 768
 
 /** Escala del lienzo para que quepa en la sección (nunca mayor que el diseño) y si se apila en una columna. */
 function useEscala(ref: RefObject<HTMLElement | null>) {
-  const [medida, setMedida] = useState({ escala: 1, movil: false })
+  // `movil` arranca ya bien (el observador corrige después la medida exacta): si empezara en false,
+  // el primer render en el celular montaría las mariposas de escritorio y las descargaría.
+  const [medida, setMedida] = useState(() => ({ escala: 1, movil: document.documentElement.clientWidth < LIMITE_MOVIL }))
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return

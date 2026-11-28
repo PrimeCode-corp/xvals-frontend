@@ -34,8 +34,15 @@ const DESTELLOS: [left: string, top: string, size: number, dur: string, delay: s
 /**
  * Velo de tul "Toca para abrir tu invitación". Es el gesto que habilita el sonido;
  * al tocarlo se desvanece rápido mientras la escena arranca detrás.
+ * Mientras no está `lista` (bajando las imágenes de la apertura, vea App) muestra
+ * "Preparando tu invitación…" con el avance (`progreso`, 0–1) y no deja entrar.
  */
-export function Entrada({ invitado, onEntrar }: { invitado?: string; onEntrar: () => void }) {
+export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
+  invitado?: string
+  onEntrar: () => void
+  lista?: boolean
+  progreso?: number
+}) {
   const [saliendo, setSaliendo] = useState(false)
   const [oculta, setOculta] = useState(false)
 
@@ -49,7 +56,7 @@ export function Entrada({ invitado, onEntrar }: { invitado?: string; onEntrar: (
   if (oculta) return null
 
   const entrar = () => {
-    if (saliendo) return
+    if (saliendo || !lista) return
     setSaliendo(true)
     onEntrar()
   }
@@ -58,8 +65,9 @@ export function Entrada({ invitado, onEntrar }: { invitado?: string; onEntrar: (
     <button
       type="button"
       onClick={entrar}
-      aria-label="Abrir la invitación"
-      className="fixed inset-0 z-50 cursor-pointer overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta"
+      aria-label={lista ? 'Abrir la invitación' : 'Preparando la invitación'}
+      aria-busy={!lista}
+      className={`fixed inset-0 z-50 ${lista ? 'cursor-pointer' : 'cursor-progress'} overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta`}
       style={{
         pointerEvents: saliendo ? 'none' : 'auto',
         animation: saliendo ? `telaSale ${SALIDA_MS}ms cubic-bezier(0.4, 0, 0.2, 1) both` : 'none',
@@ -109,13 +117,27 @@ export function Entrada({ invitado, onEntrar }: { invitado?: string; onEntrar: (
             background: 'radial-gradient(circle at 35% 30%, #D9668C, #9E2E58 60%, #7A1E3F)',
             boxShadow: '0 8px 20px rgba(122, 33, 70, 0.35), inset 0 0 0 3px rgba(246, 222, 150, 0.55), inset 0 0 0 7px rgba(255, 255, 255, 0.12)',
           }}>
-          <span className="grid size-full place-items-center animate-[hPulse_2.6s_ease-in-out_2s_infinite]">
+          <span className={`grid size-full place-items-center ${lista ? 'animate-[hPulse_2.6s_ease-in-out_2s_infinite]' : ''}`}>
             <img src={img.mono} alt="" aria-hidden="true" className="h-[48px] w-[46px] brightness-[1.15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]" />
           </span>
         </span>
 
-        <span className="mt-6 font-cinzel text-[13px] tracking-[3px] text-[#7A2E50] animate-[hFade_1s_ease_1.4s_both]">
-          <span className="inline-block animate-[xvHint_2s_ease-in-out_infinite]">TOCA PARA ABRIR TU INVITACIÓN</span>
+        {/* Aparece a los 1.4 s: si para entonces ya está lista (p. ej. con caché), no se ve el "preparando". */}
+        <span className="mt-6 flex flex-col items-center font-cinzel text-[13px] tracking-[3px] text-[#7A2E50] animate-[hFade_1s_ease_1.4s_both]"
+          aria-live="polite">
+          {lista ? (
+            <span key="lista" className="inline-block animate-[hFade_0.6s_ease_both]">
+              <span className="inline-block animate-[xvHint_2s_ease-in-out_infinite]">TOCA PARA ABRIR TU INVITACIÓN</span>
+            </span>
+          ) : (
+            <span key="preparando" className="flex flex-col items-center gap-2.5">
+              <span>PREPARANDO TU INVITACIÓN…</span>
+              <span aria-hidden="true" className="h-[5px] w-[200px] overflow-hidden rounded-full bg-[rgba(122,46,80,0.14)] shadow-[inset_0_1px_1px_rgba(122,46,80,0.18)]">
+                <span className="block h-full rounded-full transition-[width] duration-300 ease-out"
+                  style={{ width: `${Math.round(Math.max(0.04, progreso) * 100)}%`, background: 'linear-gradient(90deg, #B8862F, #E9C46A 60%, #F6DE96)' }} />
+              </span>
+            </span>
+          )}
         </span>
         <span className="mt-2 text-[14px] italic text-[#8E4A68] animate-[hFade_1s_ease_1.6s_both]">Sube el volumen para vivir la magia</span>
       </div>

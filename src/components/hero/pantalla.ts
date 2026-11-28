@@ -1,6 +1,13 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /**
+ * Si al cargar la página la ventana es de celular (menos de 700px, el mismo corte del hero).
+ * Decide qué versión de algunas imágenes se descarga (las de `assets/<sección>/movil/`, más
+ * chicas). Se evalúa una sola vez: al girar el teléfono no se vuelven a descargar.
+ */
+export const ES_MOVIL = window.matchMedia('(max-width: 699px)').matches
+
+/**
  * Si la ventana mide al menos `px` de ancho (se actualiza al cambiar de tamaño).
  * Sirve para no montar en el celular la decoración que quedaría fuera de pantalla.
  */

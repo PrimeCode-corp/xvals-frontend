@@ -11,6 +11,9 @@ import { CargandoInvitacion, ErrorInvitacion } from './components/ErrorInvitacio
 const cargarSecciones = () => import('./components/Secciones')
 const Secciones = lazy(cargarSecciones)
 
+/** Tope de espera en la entrada: pasado esto se deja entrar aunque falten imágenes (siguen bajando). */
+const ESPERA_MAXIMA_MS = 20000
+
 function App() {
   // El hero se monta al tocar la entrada: su intro (y sus sonidos) arrancan con ese gesto.
   const [entrado, setEntrado] = useState(false)
@@ -22,12 +25,25 @@ function App() {
   const invitado = useEstadoInvitado()
   // Mientras se ve la entrada, y solo si la invitación es válida, se descargan las secciones, las
   // imágenes del hero (prioridad alta) y la música (prioridad baja: no les quita ancho de banda).
+  // La entrada muestra "Preparando tu invitación…" y no deja tocar hasta que las secciones y las
+  // imágenes de la apertura están (o hasta ESPERA_MAXIMA_MS: con mala señal no se queda trabada).
+  // La música no se espera: entra cuando llega.
   const valida = invitado.estado === 'listo'
+  const [progreso, setProgreso] = useState(0)
+  const [preparada, setPreparada] = useState(false)
   useEffect(() => {
     if (!valida) return
-    void cargarSecciones()
-    precargarImagenesHero()
+    let vigente = true
+    const listo = () => vigente && setPreparada(true)
+    const imagenes = precargarImagenesHero((hechas, total) => setProgreso(total ? hechas / total : 1))
+    void Promise.allSettled([cargarSecciones(), imagenes.promesa]).then(listo)
+    const t = window.setTimeout(listo, ESPERA_MAXIMA_MS)
     void precargarMusica()
+    return () => {
+      vigente = false
+      imagenes.dejar()
+      window.clearTimeout(t)
+    }
   }, [valida])
   // Sin un código válido no se muestra la invitación.
   if (invitado.estado === 'cargando') return <CargandoInvitacion />
@@ -41,7 +57,7 @@ function App() {
           <Secciones />
         </Suspense>
       )}
-      <Entrada invitado={nombreInvitado(invitado.datos) || undefined} onEntrar={entrar} />
+      <Entrada invitado={nombreInvitado(invitado.datos) || undefined} onEntrar={entrar} lista={preparada} progreso={progreso} />
     </>
   )
 }
