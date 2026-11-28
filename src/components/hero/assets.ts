@@ -41,8 +41,11 @@ export const img = {
   quinceanera: f('quinceanera'),
   /** 3 fotogramas: ojos abiertos, entrecerrados, cerrados. */
   ardilla: f('ardilla'),
-  /** Hojas de 4 fotogramas de aleteo, alineados por el pico. */
-  pajaros: { azul: f('pajaro-azul'), rosado: f('pajaro-rosado') },
+  /**
+   * El único pájaro: hoja de 4 fotogramas de aleteo, alineados por el pico. Es rosado; los azules
+   * son el mismo con FILTRO_PAJARO_AZUL.
+   */
+  pajaro: f('pajaro-rosado'),
   tiara: f('tiara'),
   marcoNombre: f('marco-nombre'),
   marcoPagina: f('marco-pagina'),
@@ -56,6 +59,17 @@ export const img = {
     rosa: m('flores-rosa'),
   },
 }
+
+/**
+ * Vuelve azul al pájaro rosado (`img.pajaro`). Valores buscados para igualar al pájaro azul original
+ * (tono ~214°, saturación media y sus zonas casi blancas): azul lavanda suave, no celeste saturado.
+ * Gira todos los colores: el ala dorada, el pico y las patas también cambian de tono, cosa que a su
+ * tamaño casi no se nota. Va en un elemento sin otros filtros (p. ej. sin drop-shadow), porque
+ * `filter` en línea los reemplazaría.
+ */
+export const FILTRO_PAJARO_AZUL = 'hue-rotate(229deg) saturate(0.6) brightness(1.04) contrast(1.06)'
+/** Relación ancho/alto de cada fotograma de la hoja del pájaro (149×180). */
+export const ASPECTO_PAJARO = 149 / 180
 
 /** Avance de la precarga: cuántas imágenes terminaron (bien o con error) de cuántas. */
 export type AvancePrecarga = (hechas: number, total: number) => void
@@ -80,7 +94,7 @@ export function precargarImagenesHero(alAvanzar?: AvancePrecarga): { promesa: Pr
     juntar(img)
     // En el celular no se montan los pájaros ni las mariposas (solo vuelan a los lados del arco, vea
     // HeroPC): no se descargan.
-    if (ES_MOVIL) for (const u of [img.pajaros.azul, img.pajaros.rosado, img.mariposa]) urls.delete(u)
+    if (ES_MOVIL) for (const u of [img.pajaro, img.mariposa]) urls.delete(u)
 
     let resolver = () => {}
     const p = (precarga = { promesa: new Promise<void>((r) => (resolver = r)), hechas: 0, total: urls.size, avisos: new Set() })

@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { img } from './assets';
+import { ASPECTO_PAJARO, FILTRO_PAJARO_AZUL, img } from './assets';
 import { Destello, EsquinaFlores, Mariposa, SimbolosSvg } from './Decor';
 import { LibroCuento } from './LibroCuento';
 import './hero.css';
@@ -78,7 +78,8 @@ const DESTELLOS: [CSSProperties, number, string, string][] = [
 type Pajaro = {
   /** Posición (left/right/top/bottom); se calcula respecto al arco o a las nubes. */
   pos: CSSProperties;
-  color: keyof typeof img.pajaros;
+  /** 'azul' es el mismo pájaro rosado con FILTRO_PAJARO_AZUL. */
+  color: 'azul' | 'rosado';
   /** Los sprites miran a la derecha; `mirarIzq` los refleja. */
   mirarIzq?: boolean;
   aleteo: string;
@@ -164,9 +165,6 @@ const PAJAROS: Pajaro[] = [
 /** Todos los pájaros miden lo mismo (alto en px; el ancho sale de cada hoja). */
 const ALTO_PAJARO = 70;
 
-/** Relación ancho/alto de cada fotograma de las hojas de pájaros. */
-const ASPECTO_PAJARO = { azul: 154 / 180, rosado: 149 / 180 } as const;
-
 function Pajaros() {
   return (
     <>
@@ -177,7 +175,7 @@ function Pajaros() {
           style={{
             ...p.pos,
             height: ALTO_PAJARO,
-            aspectRatio: ASPECTO_PAJARO[p.color],
+            aspectRatio: ASPECTO_PAJARO,
             transform: p.mirarIzq ? 'scaleX(-1)' : undefined,
             animation: `hFade 1.2s ease ${p.delay}s both`,
           }}
@@ -186,12 +184,13 @@ function Pajaros() {
             className='size-full'
             style={{
               animation: `pHover ${p.flote} ease-in-out ${-i * 0.7}s infinite`,
+              filter: p.color === 'azul' ? FILTRO_PAJARO_AZUL : undefined,
             }}
           >
             <div
               className='size-full bg-no-repeat drop-shadow-[0_6px_6px_rgba(122,46,80,0.18)]'
               style={{
-                backgroundImage: `url(${img.pajaros[p.color]})`,
+                backgroundImage: `url(${img.pajaro})`,
                 backgroundSize: '400% 100%',
                 animation: `pFlap ${p.aleteo} steps(4, jump-none) infinite`,
               }}

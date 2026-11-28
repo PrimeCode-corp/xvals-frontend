@@ -185,6 +185,9 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
   }, [visto, enPantalla])
 }
 
+/** Mariposas a cada lado de la sección: las primeras de VUELOS_IZQ/DER. */
+const MARIPOSAS_POR_LADO = 2
+
 function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) {
   return (
     <div className="absolute" style={style}>
@@ -227,7 +230,12 @@ function Decoracion({ movil }: { movil: boolean }) {
       {/* En el celular no se montan: las mariposas recargan la animación y los destellos quedan tapados por las tarjetas */}
       {!movil && (
         <>
-          <Enjambre vuelos={VUELOS_IZQ} style={{ left: '1%', top: '22%', width: '5%', height: '40%' }} />           <Enjambre vuelos={VUELOS_DER} style={{ left: '94%', top: '20%', width: '5%', height: '30%' }} />           {DESTELLOS.map(([pos, size, dur, delay], i) => (             <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />           ))}
+          {/* En su propia capa (z-3): por encima de las nubes de arriba (z-1) y de la costura (CosturaNubes, z-2) */}
+          <div className="absolute inset-0 z-3">
+            <Enjambre vuelos={VUELOS_IZQ.slice(0, MARIPOSAS_POR_LADO)} style={{ left: '1%', top: '22%', width: '5%', height: '40%' }} />
+            <Enjambre vuelos={VUELOS_DER.slice(0, MARIPOSAS_POR_LADO)} style={{ left: '94%', top: '20%', width: '5%', height: '30%' }} />
+          </div>
+          {DESTELLOS.map(([pos, size, dur, delay], i) => (             <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />           ))}
         </>
       )}
       {/* Nubes de arriba (volteadas) */}
@@ -1104,11 +1112,6 @@ export function ConfirmarAsistencia() {
                 </div>
               </div>
             </div>
-          )}
-          {/* Pájaro que cruza la sección (en el celular no se monta) */}
-          {!movil && (
-            <div aria-hidden="true" className="absolute z-2 h-[65.56px] w-[56px] bg-no-repeat"
-              style={{ backgroundImage: `url(${img.pajaros.azul})`, backgroundSize: '400% 100%', animation: 'vFlap .5s steps(4, jump-none) infinite, vFly1 26s linear 1.5s infinite backwards' }} />
           )}
         </>
       ) : (

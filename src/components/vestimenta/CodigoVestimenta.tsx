@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
-import { img } from '../hero/assets'
+import { ASPECTO_PAJARO, FILTRO_PAJARO_AZUL, img } from '../hero/assets'
 import { BotonConfirmar } from '../hero/BotonConfirmar'
 import { useAnchoMinimo } from '../hero/pantalla'
 import { Ramas } from '../hero/HeroPC'
@@ -8,7 +8,7 @@ import '../hero/hero.css'
 import { alfiler, campanitaBoton, centelleo, cinta, crecerRaiz, desplegarTendal, golpeSello, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
 import { vest } from './assets'
 import './vestimenta.css'
-import { VUELOS_DER, VUELOS_IZQ, useEnPantalla, useVisto, type Vuelo } from './animacion'
+import { useEnPantalla, useVisto, type Vuelo } from './animacion'
 import { EVENTO } from '../../datos'
 
 /*
@@ -217,9 +217,42 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
   return medida
 }
 
-function Enjambre({ vuelos, className }: { vuelos: Vuelo[]; className: string }) {
+/** Alto de la nube respecto a su ancho (la imagen mide 415×326). */
+const NUBE_ALTO = 326 / 415
+/** Lo que mide la mariposa más grande: se descuenta para que no se salga de su zona. */
+const MARIPOSA_MAX = { w: 44, h: 30 }
+/**
+ * Zonas de vuelo de las mariposas: el hueco de cada lado entre la nube de arriba, las nubes y el ramo
+ * de abajo y el arco (borde en 50% ± 420px). Usan las mismas fórmulas que esas nubes (vea Decoracion),
+ * así que se ajustan solas al tamaño de la pantalla.
+ */
+const ZONA_IZQ: CSSProperties = {
+  left: '1%',
+  right: `calc(50% + 432px + ${MARIPOSA_MAX.w}px)`,
+  top: `calc(-0.05 * max(640px, 100svh - 84px) + ${NUBE_ALTO} * min(38vw, 560px))`,
+  bottom: `calc(${NUBE_ALTO} * min(25vw, 360px) - 5% + ${MARIPOSA_MAX.h}px)`,
+}
+const ZONA_DER: CSSProperties = {
+  left: 'calc(50% + 432px)',
+  right: `calc(1% + ${MARIPOSA_MAX.w}px)`,
+  top: `calc(-0.06 * max(640px, 100svh - 84px) + ${NUBE_ALTO} * min(36vw, 520px))`,
+  bottom: `calc(${NUBE_ALTO} * min(24vw, 345px) - 6% + ${MARIPOSA_MAX.h}px)`,
+}
+/** Dos mariposas por lado; recorren toda su zona (keyframes vZona* en vestimenta.css). */
+const VUELOS_ZONA_IZQ: Vuelo[] = [
+  { w: 42, h: 28, path: 'vZona0', dur: '16s', delay: '0s', flap: '0.42s' },
+  { w: 34, h: 22, path: 'vZona1', dur: '21s', delay: '-7s', flap: '0.5s' },
+]
+const VUELOS_ZONA_DER: Vuelo[] = [
+  { w: 42, h: 28, path: 'vZona1', dur: '17s', delay: '-4s', flap: '0.42s' },
+  { w: 34, h: 22, path: 'vZona0', dur: '20s', delay: '-12s', flap: '0.5s' },
+]
+/** Desde este ancho queda hueco a los lados del arco (840px) para que vuelen. */
+const ANCHO_MARIPOSAS = 1100
+
+function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) {
   return (
-    <div className={`absolute w-[calc(48%-425px)] ${className}`}>
+    <div className="absolute" style={style}>
       {vuelos.map((v) => (
         <div key={v.path} className="absolute top-0 left-0" style={{ width: v.w, height: v.h, animation: `${v.path} ${v.dur} ease-in-out ${v.delay} infinite` }}>
           <div className="relative size-full perspective-[160px]" style={{ animation: 'hTilt 3.2s ease-in-out infinite alternate' }}>
@@ -233,6 +266,7 @@ function Enjambre({ vuelos, className }: { vuelos: Vuelo[]; className: string })
 
 /** Fondo: luz, arco, raíces, nubes, ramos, mariposas y destellos. */
 function Decoracion({ visto, amplio }: { visto: boolean; amplio: boolean }) {
+  const conMariposas = useAnchoMinimo(ANCHO_MARIPOSAS)
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Viñeteado: se desvanece arriba y abajo para empatar con el hero y con la sección de confirmación */}
@@ -264,12 +298,13 @@ function Decoracion({ visto, amplio }: { visto: boolean; amplio: boolean }) {
       <div className="absolute right-[1.5%] bottom-[3%] w-[min(16vw,230px)] -rotate-8">
         <img loading="lazy" decoding="async" src={img.decorDer} alt="" className="w-full origin-[80%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 10s ease-in-out infinite' }} />
       </div>
-      {/* Mariposas: en el celular no se montan (menos animaciones) */}
-      {amplio && (
-        <>
-          <Enjambre vuelos={VUELOS_IZQ} className="top-[12%] left-[2%] h-[54%]" />
-          <Enjambre vuelos={VUELOS_DER} className="top-[10%] left-[calc(50%+425px)] h-[60%]" />
-        </>
+      {/* Mariposas: solo en pantallas anchas, en el hueco de cada lado (ZONA_IZQ/DER). Van en su propia
+          capa (z-3), por encima de las nubes de arriba (z-1) y de las de la costura (CosturaNubes, z-2). */}
+      {conMariposas && (
+        <div className="absolute inset-0 z-3">
+          <Enjambre vuelos={VUELOS_ZONA_IZQ} style={ZONA_IZQ} />
+          <Enjambre vuelos={VUELOS_ZONA_DER} style={ZONA_DER} />
+        </div>
       )}
       {DESTELLOS.map(([pos, size, dur, delay], i) => (
         <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />
@@ -617,17 +652,11 @@ function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
   )
 }
 
-/** Pájaros que cruzan la sección (hojas de 4 fotogramas). */
+/** Pájaro azul que cruza la sección (hoja de 4 fotogramas). */
 function PajarosVolando() {
-  const pajaro = (src: string, w: number, h: number, aleteo: string, vuelo: string) => (
-    <div aria-hidden="true" className="absolute z-2 bg-no-repeat"
-      style={{ width: w, height: h, backgroundImage: `url(${src})`, backgroundSize: '400% 100%', animation: `vFlap ${aleteo} steps(4, jump-none) infinite, ${vuelo}` }} />
-  )
   return (
-    <>
-      {pajaro(img.pajaros.azul, 70, 81.95, '.5s', 'vFly1 22s linear 1.5s infinite backwards')}
-      {pajaro(img.pajaros.rosado, 60, 72.48, '.45s', 'vFly2 27s linear 9s infinite backwards')}
-    </>
+    <div aria-hidden="true" className="absolute z-2 bg-no-repeat"
+      style={{ width: 70, aspectRatio: ASPECTO_PAJARO, backgroundImage: `url(${img.pajaro})`, backgroundSize: '400% 100%', filter: FILTRO_PAJARO_AZUL, animation: 'vFlap .5s steps(4, jump-none) infinite, vFly1 22s linear 1.5s infinite backwards' }} />
   )
 }
 

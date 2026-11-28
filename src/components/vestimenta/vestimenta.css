@@ -14,7 +14,6 @@
 /* Pájaros que cruzan la sección de lado a lado. */
 @keyframes vFlap{from{background-position:0 0}to{background-position:100% 0}}
 @keyframes vFly1{0%{left:-120px;top:150px}25%{top:110px}50%{top:170px}75%{top:120px}100%{left:calc(100% + 120px);top:140px}}
-@keyframes vFly2{0%{left:-120px;top:330px}30%{top:290px}60%{top:350px}100%{left:calc(100% + 120px);top:300px}}
 /* Pétalos: caen (contenedor) mientras se mecen y giran (pétalo). */
 @keyframes vCae{from{transform:translateY(-60px)}to{transform:translateY(calc(max(540px,100svh) + 60px))}}
 @keyframes vVaiven{0%,100%{transform:translateX(-24px) rotate(-30deg) rotateX(0deg)}50%{transform:translateX(24px) rotate(40deg) rotateX(65deg)}}
@@ -22,3 +21,6 @@
 @keyframes vChispa{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}
 /* La misma, repetida en cada sello (ciclo de 3.2s: estalla al inicio y descansa). */
 @keyframes vChispaCiclo{0%{opacity:0;transform:translate(0,0) scale(.3)}4%{opacity:1}28%,100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}
+/* Mariposas de "Código de vestimenta": recorren toda su zona (left/top en % del hueco entre nubes, vea ZONA_IZQ/DER). */
+@keyframes vZona0{0%{left:15%;top:20%}20%{left:70%;top:55%}40%{left:92%;top:8%}60%{left:45%;top:88%}80%{left:4%;top:60%}100%{left:15%;top:20%}}
+@keyframes vZona1{0%{left:80%;top:75%}20%{left:30%;top:96%}40%{left:8%;top:22%}60%{left:55%;top:4%}80%{left:96%;top:42%}100%{left:80%;top:75%}}
