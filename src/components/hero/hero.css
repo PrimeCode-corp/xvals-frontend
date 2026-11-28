@@ -27,7 +27,8 @@
  * background-position, que repintaba cada cuadro y en celulares lentos trababa la página.
  * Duración en --brillo-dur. Va con <Brillo /> (Decor.tsx) dentro del botón.
  */
-.brillo{position:relative;overflow:hidden;isolation:isolate}
+/* min-width: con overflow hidden, en una fila flex el botón podría encogerse hasta cortar su texto. */
+.brillo{position:relative;overflow:hidden;isolation:isolate;min-width:max-content}
 /* El reflejo es un elemento real (<Brillo />): en un ::before el navegador no delega la animación. */
 .brillo-luz{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,226,237,.5) 50%,transparent 70%);animation:brilloPasa var(--brillo-dur,5s) linear infinite}
 @keyframes brilloPasa{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
