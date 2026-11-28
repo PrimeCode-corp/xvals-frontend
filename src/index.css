@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fuentes.css";
 
 @theme {
   --font-cinzel: 'Cinzel', serif;

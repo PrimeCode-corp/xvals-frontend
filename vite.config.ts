@@ -17,5 +17,8 @@ export default defineConfig(({ mode }) => {
       proxy: api ? { '/api': { target: api, changeOrigin: true } } : undefined,
     },
     preview: { host: true },
+    // Las imágenes van siempre como archivo, aunque sean chicas: cada una existe en AVIF y WebP
+    // (src/components/imagenes.ts) e incrustarlas metería ambas versiones en el JS.
+    build: { assetsInlineLimit: (archivo: string) => (/\.(avif|webp)$/.test(archivo) ? false : undefined) },
   }
 })

@@ -1,86 +1,57 @@
-import candadoAbierto from '../../assets/hero/candado-abierto.webp'
-import candadoCerrado from '../../assets/hero/candado-cerrado.webp'
-import capitularE from '../../assets/hero/capitular-e.webp'
-import castilloArco from '../../assets/hero/castillo-arco.webp'
-import castilloPopup from '../../assets/hero/castillo-popup.webp'
-import decorDer from '../../assets/hero/decor-der.webp'
-import decorIzq from '../../assets/hero/decor-izq.webp'
-import destello from '../../assets/hero/destello.webp'
-import divisor from '../../assets/hero/divisor.webp'
-import enredadera from '../../assets/hero/enredadera.webp'
-import esquinero from '../../assets/hero/esquinero.webp'
-import estela from '../../assets/hero/estela.webp'
-import estrella1 from '../../assets/hero/estrella-1.webp'
-import estrella2 from '../../assets/hero/estrella-2.webp'
-import floraCta from '../../assets/hero/flora-cta.webp'
-import floraHeader from '../../assets/hero/flora-header.webp'
-import floresEsquina from '../../assets/hero/flores-esquina.webp'
-import floresRamo from '../../assets/hero/flores-ramo.webp'
-import floresRosa from '../../assets/hero/flores-rosa.webp'
-import hadaA1 from '../../assets/hero/hada-a-1.webp'
-import hadaA2 from '../../assets/hero/hada-a-2.webp'
-import hadaA3 from '../../assets/hero/hada-a-3.webp'
-import hadaB1 from '../../assets/hero/hada-b-1.webp'
-import hadaB2 from '../../assets/hero/hada-b-2.webp'
-import hadaB3 from '../../assets/hero/hada-b-3.webp'
-import mariposa1 from '../../assets/hero/mariposa-1.webp'
-import mariposa2 from '../../assets/hero/mariposa-2.webp'
-import mariposa3 from '../../assets/hero/mariposa-3.webp'
-import mariposa4 from '../../assets/hero/mariposa-4.webp'
-import mariposa5 from '../../assets/hero/mariposa-5.webp'
-import marcoNombre from '../../assets/hero/marco-nombre.webp'
-import marcoPagina from '../../assets/hero/marco-pagina.webp'
-import mono from '../../assets/hero/mono.webp'
-import nube from '../../assets/hero/nube.webp'
-import quinceanera from '../../assets/hero/quinceanera.webp'
-import ardilla from '../../assets/hero/ardilla.webp'
-import pajaroAzul from '../../assets/hero/pajaro-azul.webp'
-import pajaroRosado from '../../assets/hero/pajaro-rosado.webp'
-import tiara from '../../assets/hero/tiara.webp'
-// Versiones para celular de las que allí se dibujan mucho más chicas que su tamaño real
-// (medido a 3× de densidad, con margen). Vea ES_MOVIL.
-import capitularEMovil from '../../assets/hero/movil/capitular-e.webp'
-import enredaderaMovil from '../../assets/hero/movil/enredadera.webp'
-import floresRosaMovil from '../../assets/hero/movil/flores-rosa.webp'
-import mariposa1Movil from '../../assets/hero/movil/mariposa-1.webp'
-import mariposa3Movil from '../../assets/hero/movil/mariposa-3.webp'
+import { imagenes } from '../imagenes'
 import { ES_MOVIL } from './pantalla'
 
+/**
+ * Imágenes del hero, por nombre de archivo en src/assets/hero/ (sin extensión). Cada una sale en
+ * AVIF o WebP según el navegador (vea ../imagenes.ts).
+ */
+const f = imagenes(
+  import.meta.glob<string>(
+    ['../../assets/hero/*.{webp,avif}', '../../assets/hero/movil/*.{webp,avif}', '!../../assets/hero/personaje.*'],
+    { eager: true, import: 'default' },
+  ),
+)
+/**
+ * En el celular, la versión de `movil/` de las que allí se dibujan mucho más chicas que su tamaño
+ * real (medido a 3× de densidad, con margen). Vea ES_MOVIL.
+ */
+const m = (nombre: string) => f(ES_MOVIL ? `movil/${nombre}` : nombre)
+
 export const img = {
-  candadoAbierto,
-  candadoCerrado,
-  capitularE: ES_MOVIL ? capitularEMovil : capitularE,
-  castilloArco,
-  castilloPopup,
-  decorDer,
-  decorIzq,
-  destello,
-  divisor,
-  enredadera: ES_MOVIL ? enredaderaMovil : enredadera,
-  esquinero,
-  estela,
-  estrella1,
-  estrella2,
-  floraCta,
-  floraHeader,
-  mono,
-  nube,
+  candadoAbierto: f('candado-abierto'),
+  candadoCerrado: f('candado-cerrado'),
+  capitularE: m('capitular-e'),
+  castilloArco: f('castillo-arco'),
+  castilloPopup: f('castillo-popup'),
+  decorDer: f('decor-der'),
+  decorIzq: f('decor-izq'),
+  destello: f('destello'),
+  divisor: f('divisor'),
+  enredadera: m('enredadera'),
+  esquinero: f('esquinero'),
+  estela: f('estela'),
+  estrella1: f('estrella-1'),
+  estrella2: f('estrella-2'),
+  floraCta: f('flora-cta'),
+  floraHeader: f('flora-header'),
+  mono: f('mono'),
+  nube: f('nube'),
   /** Quinceañera con vestido rosa de volantes (720×902, fondo transparente). */
-  quinceanera,
+  quinceanera: f('quinceanera'),
   /** 3 fotogramas: ojos abiertos, entrecerrados, cerrados. */
-  ardilla,
+  ardilla: f('ardilla'),
   /** Hojas de 4 fotogramas de aleteo, alineados por el pico. */
-  pajaros: { azul: pajaroAzul, rosado: pajaroRosado },
-  tiara,
-  marcoNombre,
-  marcoPagina,
-  mariposas: [ES_MOVIL ? mariposa1Movil : mariposa1, mariposa2, ES_MOVIL ? mariposa3Movil : mariposa3, mariposa4, mariposa5],
-  hadaA: [hadaA1, hadaA2, hadaA3],
-  hadaB: [hadaB1, hadaB2, hadaB3],
+  pajaros: { azul: f('pajaro-azul'), rosado: f('pajaro-rosado') },
+  tiara: f('tiara'),
+  marcoNombre: f('marco-nombre'),
+  marcoPagina: f('marco-pagina'),
+  mariposas: [m('mariposa-1'), f('mariposa-2'), m('mariposa-3'), f('mariposa-4'), f('mariposa-5')],
+  hadaA: [f('hada-a-1'), f('hada-a-2'), f('hada-a-3')],
+  hadaB: [f('hada-b-1'), f('hada-b-2'), f('hada-b-3')],
   flores: {
-    esquina: floresEsquina,
-    ramo: floresRamo,
-    rosa: ES_MOVIL ? floresRosaMovil : floresRosa,
+    esquina: f('flores-esquina'),
+    ramo: f('flores-ramo'),
+    rosa: m('flores-rosa'),
   },
 }
 

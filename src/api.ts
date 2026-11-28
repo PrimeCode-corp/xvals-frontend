@@ -208,7 +208,30 @@ async function llamar<T>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown,
 
 const ruta = (codigo: string) => `/api/invitacion/${encodeURIComponent(codigo)}`
 
-export const obtenerInvitacion = (codigo: string) => llamar<InvitacionApi>('GET', `${ruta(codigo)}/`)
+declare global {
+  interface Window {
+    /** `GET /api/invitacion/<codigo>/` adelantado por el script de index.html, mientras bajaba este JS. */
+    __xvInvitacion?: { codigo: string; respuesta: Promise<{ status: number; datos: unknown }> }
+  }
+}
+
+/**
+ * Datos de la invitación. La primera vez usa la petición que index.html ya lanzó al abrir la página
+ * (mismo endpoint, mismas cabeceras): si respondió, se trata igual que una respuesta de Axios; si no
+ * llegó (red, CORS, tiempo agotado), se pide de nuevo con el cliente normal.
+ */
+export async function obtenerInvitacion(codigo: string): Promise<InvitacionApi> {
+  const temprana = window.__xvInvitacion
+  window.__xvInvitacion = undefined
+  if (!API_SIMULADA && temprana?.codigo === codigo) {
+    const r = await temprana.respuesta.catch(() => null)
+    if (r) {
+      if (r.status >= 200 && r.status < 300) return r.datos as InvitacionApi
+      throw new ErrorApi(r.status, r.datos && typeof r.datos === 'object' ? (r.datos as Record<string, unknown>) : {})
+    }
+  }
+  return llamar<InvitacionApi>('GET', `${ruta(codigo)}/`)
+}
 
 /** Envía (o reenvía) el código de verificación. 429 con `reenviar_en` si se pidió hace muy poco. */
 export const enviarOtp = (codigo: string, canal: Canal) =>

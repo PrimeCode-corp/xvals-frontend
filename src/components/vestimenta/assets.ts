@@ -1,31 +1,25 @@
-import noChampana from '../../assets/vestimenta/no-champana.webp'
-import noTrajeBeige from '../../assets/vestimenta/no-traje-beige.webp'
-import noTrajeMarino from '../../assets/vestimenta/no-traje-marino.webp'
-import noVestidoRosado from '../../assets/vestimenta/no-vestido-rosado.webp'
-import selloX from '../../assets/vestimenta/sello-x.webp'
-import telaBeige from '../../assets/vestimenta/tela-beige.webp'
-import telaChampana from '../../assets/vestimenta/tela-champana.webp'
-import telaMarino from '../../assets/vestimenta/tela-marino.webp'
-import telaRosa1 from '../../assets/vestimenta/tela-rosa-1.webp'
-import telaRosa2 from '../../assets/vestimenta/tela-rosa-2.webp'
-import telaRosa3 from '../../assets/vestimenta/tela-rosa-3.webp'
-import telaRosa4 from '../../assets/vestimenta/tela-rosa-4.webp'
-import telaRosa5 from '../../assets/vestimenta/tela-rosa-5.webp'
-import traje from '../../assets/vestimenta/traje.webp'
-import vestidoBlanco from '../../assets/vestimenta/vestido-blanco.webp'
+import { imagenes } from '../imagenes'
+
+/** Por nombre de archivo en src/assets/vestimenta/ (sin extensión), en AVIF o WebP (vea ../imagenes.ts). */
+const f = imagenes(
+  import.meta.glob<string>(
+    ['../../assets/vestimenta/*.{webp,avif}', '!../../assets/vestimenta/{hombre,mujer}-*', '!../../assets/vestimenta/vestido-gala.*'],
+    { eager: true, import: 'default' },
+  ),
+)
 
 /** Imágenes del diseño "Código de vestimenta" (prendas en gancho, sello y muestras de tela con alfiler). */
 export const vest = {
-  traje,
-  vestidoBlanco,
-  noTrajeBeige,
-  noTrajeMarino,
-  noChampana,
-  noVestidoRosado,
+  traje: f('traje'),
+  vestidoBlanco: f('vestido-blanco'),
+  noTrajeBeige: f('no-traje-beige'),
+  noTrajeMarino: f('no-traje-marino'),
+  noChampana: f('no-champana'),
+  noVestidoRosado: f('no-vestido-rosado'),
   /** Sello de lacre con una X. */
-  selloX,
-  telasRosa: [telaRosa1, telaRosa2, telaRosa3, telaRosa4, telaRosa5],
-  telaMarino,
-  telaBeige,
-  telaChampana,
+  selloX: f('sello-x'),
+  telasRosa: [f('tela-rosa-1'), f('tela-rosa-2'), f('tela-rosa-3'), f('tela-rosa-4'), f('tela-rosa-5')],
+  telaMarino: f('tela-marino'),
+  telaBeige: f('tela-beige'),
+  telaChampana: f('tela-champana'),
 }

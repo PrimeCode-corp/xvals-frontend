@@ -4,13 +4,38 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Pinyon+Script&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600;1,700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fuentes de la pantalla de entrada (src/fuentes.css): se piden ya, sin esperar a leer el CSS. -->
+    <link rel="preload" href="/src/assets/fuentes/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fuentes/pinyon-script-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fuentes/cormorant-garamond-italica-latin.woff2" as="font" type="font/woff2" crossorigin />
     <title>Invitación XV · Libro de cuento</title>
+    <script>
+      // Datos del invitado pedidos mientras baja el JS de la app, no después: src/api.ts
+      // (obtenerInvitacion) usa esta respuesta si el código coincide y, si no llegó por la red,
+      // vuelve a pedirla. Vite reemplaza las variables entre signos de porcentaje al compilar:
+      // las mismas que src/config/axios.ts. Sin VITE_API_URL (API simulada) no hace nada.
+      ;(function () {
+        try {
+          var api = '%VITE_API_URL%'
+          var bearer = '%VITE_API_BEARER%'
+          if (!api || api.charAt(0) === '%') return
+          // En desarrollo, como Axios: ruta relativa, que el proxy de Vite reenvía al backend.
+          api = '%DEV%' === 'true' ? '' : api.replace(/\/+$/, '').replace(/\/api$/, '')
+          var ruta = location.pathname.match(/^\/i\/([^/]+)\/?$/)
+          var codigo = (ruta ? decodeURIComponent(ruta[1]) : new URLSearchParams(location.search).get('i') || '').trim()
+          if (!codigo) return
+          var cabeceras = { Accept: 'application/json' }
+          if (bearer && bearer.charAt(0) !== '%') cabeceras.Authorization = 'Bearer ' + bearer.trim()
+          var opciones = { headers: cabeceras }
+          if (window.AbortSignal && AbortSignal.timeout) opciones.signal = AbortSignal.timeout(15000)
+          var respuesta = fetch(api + '/api/invitacion/' + encodeURIComponent(codigo) + '/', opciones).then(function (r) {
+            return r.json().catch(function () { return {} }).then(function (datos) { return { status: r.status, datos: datos } })
+          })
+          respuesta.catch(function () {})
+          window.__xvInvitacion = { codigo: codigo, respuesta: respuesta }
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

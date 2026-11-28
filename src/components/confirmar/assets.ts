@@ -1,26 +1,27 @@
-import carruaje from '../../assets/confirmar/carruaje.webp'
-import carruajeTinta from '../../assets/confirmar/carruaje-tinta.webp'
-import esquinaDorada from '../../assets/confirmar/esquina-dorada.webp'
-import marcoRegalo from '../../assets/confirmar/marco-regalo.webp'
-import pergamino from '../../assets/confirmar/pergamino.webp'
-import qrYape from '../../assets/confirmar/qr-yape.webp'
-import rosa from '../../assets/confirmar/rosa.webp'
-import esquinaDoradaMovil from '../../assets/confirmar/movil/esquina-dorada.webp'
+import { imagenes } from '../imagenes'
 import { ES_MOVIL } from '../hero/pantalla'
+
+/** Por nombre de archivo en src/assets/confirmar/ (sin extensión), en AVIF o WebP (vea ../imagenes.ts). */
+const f = imagenes(
+  import.meta.glob<string>(['../../assets/confirmar/*.{webp,avif}', '../../assets/confirmar/movil/*.{webp,avif}'], {
+    eager: true,
+    import: 'default',
+  }),
+)
 
 /** Imágenes del diseño "Confirma tu asistencia" (formulario, regalo y pergamino del evento). */
 export const conf = {
   /** Esquinero dorado de las cuatro esquinas del formulario. */
-  esquinaDorada: ES_MOVIL ? esquinaDoradaMovil : esquinaDorada,
+  esquinaDorada: f(ES_MOVIL ? 'movil/esquina-dorada' : 'esquina-dorada'),
   /** Rosa suelta: muchas cubren el regalo y salen volando. */
-  rosa,
+  rosa: f('rosa'),
   /** Marco floral del regalo. */
-  marcoRegalo,
-  /** QR de Yape (de ejemplo). */
-  qrYape,
+  marcoRegalo: f('marco-regalo'),
+  /** QR de Yape (de ejemplo). Solo en WebP: no se recomprime para que se siga pudiendo escanear. */
+  qrYape: f('qr-yape'),
   /** Pergamino con rodillos para "Te esperamos". */
-  pergamino,
-  carruaje,
+  pergamino: f('pergamino'),
+  carruaje: f('carruaje'),
   /** El carruaje en un solo tono, para transparentarlo en el papel. */
-  carruajeTinta,
+  carruajeTinta: f('carruaje-tinta'),
 }

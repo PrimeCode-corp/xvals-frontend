@@ -360,15 +360,28 @@ function Tapa({ unlocked }: { unlocked: boolean }) {
  * `abierta` lo muestra ya abierto y sin la intro.
  * `onAbierto` avisa cuando el libro empieza a abrirse.
  */
-/** CSS de las fuentes de Google (solo alfabeto latino) con los archivos incrustados como data URL. Se calcula una vez. */
+/**
+ * Reglas `@font-face` de la página (src/fuentes.css) con los archivos incrustados como data URL,
+ * para la imagen descargable. Se calcula una vez.
+ */
 let fuentes: Promise<string> | null = null
 function cssFuentes() {
   fuentes ??= (async () => {
-    const enlace = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css"]')
-    if (!enlace) return ''
-    const css = await (await fetch(enlace.href)).text()
-    // Cada bloque viene precedido por un comentario con el subconjunto: /* latin */, /* latin-ext */, /* cyrillic */…
-    const bloques = css.split(/(?=\/\*\s*[\w-]+\s*\*\/)/).filter((b) => /\/\*\s*latin(-ext)?\s*\*\//.test(b))
+    const reglas: { css: string; base: string }[] = []
+    const recorrer = (lista: CSSRuleList, base: string) => {
+      for (const r of Array.from(lista)) {
+        if (r instanceof CSSFontFaceRule) reglas.push({ css: r.cssText, base })
+        else if (r instanceof CSSImportRule && r.styleSheet) recorrer(r.styleSheet.cssRules, r.styleSheet.href ?? base)
+        else if ('cssRules' in r) recorrer((r as CSSGroupingRule).cssRules, base)
+      }
+    }
+    for (const hoja of Array.from(document.styleSheets)) {
+      try {
+        recorrer(hoja.cssRules, hoja.href ?? location.href)
+      } catch {
+        // Hoja de otro dominio sin permiso de lectura: no trae nuestras fuentes.
+      }
+    }
     const aDataUrl = async (url: string) => {
       const blob = await (await fetch(url)).blob()
       return new Promise<string>((ok) => {
@@ -378,9 +391,11 @@ function cssFuentes() {
       })
     }
     const partes = await Promise.all(
-      bloques.map(async (b) => {
-        let salida = b
-        for (const [, url] of b.matchAll(/url\(([^)]+)\)/g)) salida = salida.replace(url, await aDataUrl(url.replace(/["']/g, '')))
+      reglas.map(async ({ css, base }) => {
+        let salida = css
+        for (const [todo, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+          if (!url.startsWith('data:')) salida = salida.replace(todo, `url("${await aDataUrl(new URL(url, base).href)}")`)
+        }
         return salida
       }),
     )
@@ -397,8 +412,8 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
 
   /**
    * Descarga la página abierta como imagen PNG (sin los botones ni las hadas).
-   * Las fuentes de Google se incrustan a mano: la imagen se dibuja aparte y no puede leer la hoja de estilos
-   * de otro dominio, así que sin esto saldría con fuentes del sistema.
+   * Las fuentes se incrustan a mano (cssFuentes): la imagen se dibuja aparte y, sin esto, podría salir
+   * con fuentes del sistema.
    */
   const descargar = async () => {
     if (!libro.current || descargando) return
