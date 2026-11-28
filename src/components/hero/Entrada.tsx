@@ -36,13 +36,16 @@ const DESTELLOS: [left: string, top: string, size: number, dur: string, delay: s
  * al tocarlo se desvanece rápido mientras la escena arranca detrás.
  * Si al tocarlo aún no está `lista` (bajando las imágenes de la apertura, vea App), el velo se
  * queda con "Preparando tu invitación…" y el avance (`progreso`, 0–1), y sale solo al terminar.
- * Antes del toque la descarga no se muestra.
+ * Antes del toque la descarga no se muestra, salvo con `bloqueada`: la carga pasó de ESPERA_CARGA_MS
+ * (vea App) y la entrada se muestra antes de tiempo con "Cargando tu invitación…" y la barra; no se puede
+ * tocar hasta que todo termine.
  */
-export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
+export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloqueada = false }: {
   invitado?: string
   onEntrar: () => void
   lista?: boolean
   progreso?: number
+  bloqueada?: boolean
 }) {
   const [tocada, setTocada] = useState(false)
   const [oculta, setOculta] = useState(false)
@@ -61,7 +64,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
   if (oculta) return null
 
   const entrar = () => {
-    if (tocada) return
+    if (tocada || bloqueada) return
     setTocada(true)
     if (!lista) setEspero(true)
     onEntrar()
@@ -71,9 +74,9 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
     <button
       type="button"
       onClick={entrar}
-      aria-label={preparando ? 'Preparando la invitación' : 'Abrir la invitación'}
-      aria-busy={preparando}
-      className={`fixed inset-0 z-50 ${preparando ? 'cursor-progress' : 'cursor-pointer'} overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta`}
+      aria-label={bloqueada ? 'Cargando la invitación' : preparando ? 'Preparando la invitación' : 'Abrir la invitación'}
+      aria-busy={preparando || bloqueada}
+      className={`fixed inset-0 z-50 ${preparando || bloqueada ? 'cursor-progress' : 'cursor-pointer'} overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta`}
       style={{
         pointerEvents: tocada ? 'none' : 'auto',
         animation: saliendo ? `telaSale ${SALIDA_MS}ms cubic-bezier(0.4, 0, 0.2, 1) both` : 'none',
@@ -130,23 +133,35 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
 
         {/* Aparece a los 1.4 s; si se toca antes y hay que esperar, el "preparando" se ve enseguida. */}
         <span className="mt-6 flex flex-col items-center font-cinzel text-[13px] tracking-[3px] text-[#7A2E50] animate-[hFade_1s_ease_1.4s_both]"
-          style={preparando ? { animation: 'none' } : undefined} aria-live="polite">
-          {!preparando && !espero ? (
+          style={preparando ? { animation: 'none' } : bloqueada ? { animation: 'hFade .6s ease .3s both' } : undefined} aria-live="polite">
+          {bloqueada ? (
+            <span key="cargando" className="flex flex-col items-center gap-2.5">
+              <span>CARGANDO TU INVITACIÓN…</span>
+              <Barra progreso={progreso} />
+            </span>
+          ) : !preparando && !espero ? (
             <span key="lista" className="inline-block animate-[hFade_0.6s_ease_both]">
               <span className="inline-block animate-[xvHint_2s_ease-in-out_infinite]">TOCA PARA ABRIR TU INVITACIÓN</span>
             </span>
           ) : (
             <span key="preparando" className="flex flex-col items-center gap-2.5">
               <span className="animate-[hFade_0.4s_ease_both]">PREPARANDO TU INVITACIÓN…</span>
-              <span aria-hidden="true" className="h-[5px] w-[200px] overflow-hidden rounded-full bg-[rgba(122,46,80,0.14)] shadow-[inset_0_1px_1px_rgba(122,46,80,0.18)]">
-                <span className="block h-full rounded-full transition-[width] duration-300 ease-out"
-                  style={{ width: `${Math.round(Math.max(0.04, progreso) * 100)}%`, background: 'linear-gradient(90deg, #B8862F, #E9C46A 60%, #F6DE96)' }} />
-              </span>
+              <Barra progreso={progreso} />
             </span>
           )}
         </span>
         <span className="mt-2 text-[14px] italic text-[#8E4A68] animate-[hFade_1s_ease_1.6s_both]">Sube el volumen para vivir la magia</span>
       </div>
     </button>
+  )
+}
+
+/** Barra dorada de avance (`progreso`, 0–1). */
+function Barra({ progreso }: { progreso: number }) {
+  return (
+    <span aria-hidden="true" className="h-[5px] w-[200px] overflow-hidden rounded-full bg-[rgba(122,46,80,0.14)] shadow-[inset_0_1px_1px_rgba(122,46,80,0.18)]">
+      <span className="block h-full rounded-full transition-[width] duration-300 ease-out"
+        style={{ width: `${Math.round(Math.max(0.04, progreso) * 100)}%`, background: 'linear-gradient(90deg, #B8862F, #E9C46A 60%, #F6DE96)' }} />
+    </span>
   )
 }

@@ -14,6 +14,14 @@ const Secciones = lazy(cargarSecciones)
 
 /** Tope de espera en la entrada: pasado esto se deja entrar aunque falten imágenes (siguen bajando). */
 const ESPERA_MAXIMA_MS = 20000
+/**
+ * Si a los ESPERA_CARGA_MS de abrir el enlace aún no llegan los datos del invitado, se deja la pantalla
+ * de carga y se muestra ya la entrada (no los necesita: el nombre del invitado aparece al llegar), con
+ * "Cargando tu invitación…" y la barra. No se puede tocar hasta que esté todo descargado.
+ */
+const ESPERA_CARGA_MS = 3000
+/** Hasta dónde avanza la barra mientras se esperan los datos (lo demás es la descarga de la escena). */
+const PARTE_DATOS = 0.2
 
 function App() {
   // El hero se monta al tocar la entrada: su intro (y sus sonidos) arrancan con ese gesto. El audio
@@ -56,6 +64,22 @@ function App() {
       ;(window.cancelIdleCallback ?? window.clearTimeout)(r)
     }
   }, [valida])
+  // Carga lenta: pasado ESPERA_CARGA_MS sin datos, la entrada se muestra antes y bloqueada (vea arriba).
+  const [adelantada, setAdelantada] = useState(false)
+  const [avanceDatos, setAvanceDatos] = useState(0)
+  const esperandoDatos = invitado.estado === 'cargando'
+  useEffect(() => {
+    if (!esperandoDatos) return
+    const t = window.setTimeout(() => setAdelantada(true), Math.max(0, ESPERA_CARGA_MS - performance.now()))
+    return () => window.clearTimeout(t)
+  }, [esperandoDatos])
+  // Mientras no hay datos la barra avanza sola, cada vez más lento, sin llegar a PARTE_DATOS.
+  useEffect(() => {
+    if (!adelantada || !esperandoDatos) return
+    const desde = performance.now()
+    const t = window.setInterval(() => setAvanceDatos(PARTE_DATOS * (1 - Math.exp(-(performance.now() - desde) / 4000))), 250)
+    return () => window.clearInterval(t)
+  }, [adelantada, esperandoDatos])
   // El CSS llega sin bloquear el primer pintado (vea src/css.ts): hasta que está aplicado se sigue viendo
   // la pantalla de carga, que trae sus estilos en index.html.
   const [css, setCss] = useState(cssCargado)
@@ -71,7 +95,7 @@ function App() {
     if (entradaVisible) window.__xvTiempos?.marcar('ENTRADA visible')
   }, [entradaVisible])
   // Sin un código válido no se muestra la invitación.
-  if (invitado.estado === 'cargando' || !css) return <CargandoInvitacion />
+  if (!css || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
 
   return (
@@ -84,7 +108,9 @@ function App() {
           <Secciones iniciada={entrado} />
         </Suspense>
       )}
-      <Entrada invitado={nombreInvitado(invitado.datos) || undefined} onEntrar={entrar} lista={preparada} progreso={progreso} />
+      {/* Siempre en el mismo lugar del árbol: si se adelantó, al llegar los datos no se vuelve a montar */}
+      <Entrada invitado={invitado.estado === 'listo' ? nombreInvitado(invitado.datos) || undefined : undefined} onEntrar={entrar} lista={preparada}
+        progreso={!adelantada ? progreso : valida ? PARTE_DATOS + (1 - PARTE_DATOS) * progreso : avanceDatos} bloqueada={adelantada && !preparada} />
     </>
   )
 }
