@@ -75,3 +75,26 @@ export const img = {
     rosa: floresRosa,
   },
 }
+
+/**
+ * Descarga de antemano todas las imágenes del hero (una sola vez), con prioridad alta: se llama
+ * mientras se ve la entrada, así al tocarla el libro ya tiene sus imágenes. Las de las secciones de
+ * abajo no van aquí: usan `loading="lazy"` y no compiten con el hero.
+ */
+let precargadas = false
+export function precargarImagenesHero() {
+  if (precargadas) return
+  precargadas = true
+  const urls = new Set<string>()
+  const juntar = (v: unknown) => {
+    if (typeof v === 'string') urls.add(v)
+    else if (v && typeof v === 'object') Object.values(v).forEach(juntar)
+  }
+  juntar(img)
+  for (const u of urls) {
+    const i = new Image()
+    i.fetchPriority = 'high'
+    i.decoding = 'async'
+    i.src = u
+  }
+}

@@ -1,24 +1,23 @@
 /**
- * Música de fondo: la canción de src/assets/audio/musica-fondo.mp3, desde el segundo 23 y en bucle
- * (el bucle vuelve al segundo 23, no al inicio). Va al bus maestro, así respeta el botón de silencio
- * y la pausa al ocultar la pestaña, pero sin la reverb de los efectos.
+ * Música de fondo: la canción de src/assets/audio/musica-fondo.mp3, en bucle. El archivo ya viene
+ * recortado (del segundo 23 al 2:23 del original, con fundido de salida) y a 96 kbps, para que pese
+ * menos. Va al bus maestro, así respeta el botón de silencio y la pausa al ocultar la pestaña, pero
+ * sin la reverb de los efectos.
  */
 import cancion from '../../assets/audio/musica-fondo.mp3';
 import { audioMaestro } from './sonidos';
 
-/** Segundo de la canción en que empieza (y al que vuelve el bucle). */
-const INICIO = 23;
 const VOLUMEN_MUSICA = 0.4;
 const FUNDIDO_ENTRADA = 0; // s
 /** Del llamado a `iniciarMusica()` al primer sonido. */
 export const ADELANTO_MUSICA = 0; // s
 
-// El archivo (≈6 MB) se descarga solo cuando la invitación es válida (vea App); se decodifica
-// cuando ya existe el contexto de audio.
+// El archivo (≈1,4 MB) se descarga solo cuando la invitación es válida (vea App), con prioridad
+// baja para no quitarle ancho de banda a las imágenes; se decodifica cuando ya existe el contexto de audio.
 let archivo: Promise<ArrayBuffer> | null = null;
 /** Empieza a descargar la canción (una sola vez). */
 export const precargarMusica = () =>
-  (archivo ??= fetch(cancion).then((r) => r.arrayBuffer()));
+  (archivo ??= fetch(cancion, { priority: 'low' }).then((r) => r.arrayBuffer()));
 let decodificada: Promise<AudioBuffer> | null = null;
 const buffer = (c: AudioContext) =>
   (decodificada ??= precargarMusica().then((a) => c.decodeAudioData(a.slice(0))));
@@ -50,8 +49,6 @@ export function iniciarMusica() {
       const f = c.createBufferSource();
       f.buffer = b;
       f.loop = true;
-      f.loopStart = Math.min(INICIO, b.duration - 1);
-      f.loopEnd = b.duration;
       f.connect(bus);
       const t = c.currentTime + ADELANTO_MUSICA;
       bus.gain.setValueAtTime(0.0001, t);
@@ -59,7 +56,7 @@ export function iniciarMusica() {
         VOLUMEN_MUSICA,
         t + FUNDIDO_ENTRADA,
       );
-      f.start(t, f.loopStart);
+      f.start(t);
       actual.fuente = f;
     })
     .catch((e) => console.warn('No se pudo cargar la música de fondo', e));

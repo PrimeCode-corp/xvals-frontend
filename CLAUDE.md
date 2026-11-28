@@ -48,8 +48,10 @@ Sections share helpers across folders (e.g. `confirmar` imports `useEnPantalla`,
 
 **Confirmation flow** (`components/confirmar/`): `ConfirmarAsistencia` (form + gift + event info) → `ConfirmarEnvio` (choose channel, OTP, review data, submit) plus modals for privacy policy, location/route, Yape QR, and guardian (`Tutor`, for minors below `EDAD_AUTORIZA`). If the guest already responded, an "Asistencia confirmada" view replaces the form.
 
-**Audio** (`components/hero/sonidos.ts`, `musica.ts`): all sound effects are synthesized with Web Audio (no files); background music is `src/assets/audio/musica-fondo.mp3`, starting/looping from second 23. Everything is silent until `iniciarAudio()` is called from a user gesture, and goes through a master bus that the mute button (`BotonSonido`) controls.
+**Audio** (`components/hero/sonidos.ts`, `musica.ts`): all sound effects are synthesized with Web Audio (no files); background music is `src/assets/audio/musica-fondo.mp3` (already trimmed to 2 min, from second 23 to 2:23 of the original song, with a fade-out, re-encoded at 96 kbps), looping whole. Everything is silent until `iniciarAudio()` is called from a user gesture, and goes through a master bus that the mute button (`BotonSonido`) controls.
 
 `LibroCuento` lazily imports `html-to-image` to let guests download the invitation as a PNG.
+
+**Deployment**: Railway builds `master` with Railpack, which serves `dist/` with Caddy using the root `Caddyfile` instead of its default (the build lands in `/app/dist`). Hashed `/assets/*` get `Cache-Control: public, max-age=31536000, immutable`; everything else gets `no-cache`. Don't use Railpack template variables (`{{…}}`) there.
 
 Source art (large `.png` files in subfolders like `assets/hero/pajaros/`) is kept alongside the optimized `.webp` files actually imported by the app.

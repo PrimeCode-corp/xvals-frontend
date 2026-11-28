@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Entrada } from './components/hero/Entrada'
 import { iniciarAudio } from './components/hero/sonidos'
 import { precargarMusica } from './components/hero/musica'
+import { precargarImagenesHero } from './components/hero/assets'
 import { nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
 import { CargandoInvitacion, ErrorInvitacion } from './components/ErrorInvitacion'
@@ -19,11 +20,13 @@ function App() {
   }, [])
   // Código de la invitación en el enlace (/i/<token> o ?i=…): con él se piden los datos del invitado a la API.
   const invitado = useEstadoInvitado()
-  // Mientras se ve la entrada, y solo si la invitación es válida, se descargan las secciones y la música.
+  // Mientras se ve la entrada, y solo si la invitación es válida, se descargan las secciones, las
+  // imágenes del hero (prioridad alta) y la música (prioridad baja: no les quita ancho de banda).
   const valida = invitado.estado === 'listo'
   useEffect(() => {
     if (!valida) return
     void cargarSecciones()
+    precargarImagenesHero()
     void precargarMusica()
   }, [valida])
   // Sin un código válido no se muestra la invitación.

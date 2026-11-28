@@ -1,0 +1,58 @@
+# Servidor de producción en Railway. Railpack (el builder de Railway) usa este archivo en lugar de su
+# Caddyfile por defecto (core/providers/node/Caddyfile.template), que este replica con un añadido:
+# cabeceras de caché.
+#
+# - /assets/*: los nombres llevan hash de contenido (Vite), así que se guardan un año sin revalidar.
+#   Solo si el archivo existe: un 404 no debe quedar en caché.
+# - Lo demás (index.html y las rutas /i/<token>): `no-cache`, el navegador revalida con el ETag y
+#   cada despliegue nuevo se ve al instante.
+#
+# Sin variables de plantilla ({{…}}) a propósito: la build queda en /app/dist.
+
+{
+	admin off
+	persist_config off
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8 # el proxy de Railway
+	}
+}
+
+:{$PORT:80} {
+	log {
+		format json
+	}
+	respond /health 200
+
+	header {
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	@inmutables {
+		path /assets/*
+		file
+	}
+	header @inmutables Cache-Control "public, max-age=31536000, immutable"
+
+	@revalidar not path /assets/*
+	header @revalidar Cache-Control "no-cache"
+
+	root * /app/dist
+
+	file_server {
+		hide .git
+		hide .env*
+	}
+
+	encode {
+		gzip
+		zstd
+	}
+
+	# SPA: lo que no es un archivo cae en index.html (las rutas /i/<token>).
+	try_files {path} {path}.html {path}/index.html /index.html
+}
