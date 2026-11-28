@@ -3,13 +3,16 @@
  *
  * Los navegadores sólo dejan sonar audio después de un gesto del usuario, así que
  * `iniciarAudio()` debe llamarse dentro de un click (la pantalla de entrada).
- * Antes de eso, o si el navegador no tiene Web Audio, todas las funciones son mudas.
+ * `prepararAudio()` crea antes el contexto (nace en pausa) y genera la reverb y el ruido, mientras se
+ * ve la entrada: así el toque solo reanuda el audio y no se traba la escena que arranca con él.
+ * Antes del toque, o si el navegador no tiene Web Audio, todas las funciones son mudas.
  */
 
 let ctx: AudioContext | null = null
 let salida: GainNode | null = null
 let ruido: AudioBuffer | null = null
 let maestro: GainNode | null = null
+let reverb: ConvolverNode | null = null
 let silenciado = false
 
 /** Contexto y bus de salida (con reverb), para la música de fondo. Nulos antes de `iniciarAudio()`. */
@@ -35,13 +38,18 @@ const VOLUMEN = 0.55
 /** Escala pentatónica aguda (Do mayor): suena "mágica" en cualquier combinación. */
 const ESCALA = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02, 3135.96, 3520]
 
-export function iniciarAudio() {
+/**
+ * Crea el contexto y la cadena de audio, una sola vez. Puede llamarse antes del gesto del usuario: el
+ * contexto queda en pausa hasta `iniciarAudio()`. Con `conBuferes` también genera la reverb y el ruido
+ * (lo pesado, ~100 ms o más en un celular): para hacerlo en un rato libre de la entrada.
+ */
+export function prepararAudio(conBuferes = true): AudioContext | null {
   if (ctx) {
-    void ctx.resume()
-    return
+    if (conBuferes) generarBuferes()
+    return ctx
   }
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AC) return
+  if (!AC) return null
   ctx = new AC()
 
   // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → altavoces
@@ -50,8 +58,7 @@ export function iniciarAudio() {
   maestro.connect(ctx.destination)
   salida = ctx.createGain()
   salida.gain.value = VOLUMEN
-  const reverb = ctx.createConvolver()
-  reverb.buffer = impulsoReverb(ctx, 2.6)
+  reverb = ctx.createConvolver()
   const mojado = ctx.createGain()
   mojado.gain.value = 0.45
   salida.connect(maestro)
@@ -64,14 +71,32 @@ export function iniciarAudio() {
     else void ctx.resume()
   })
 
-  ruido = bufferRuido(ctx, 2)
+  if (conBuferes) generarBuferes()
+  return ctx
+}
 
+/** Reverb y ruido (una vez). Sin ellos la reverb no suena y los efectos con ruido se omiten. */
+function generarBuferes() {
+  if (!ctx || !reverb || ruido) return
+  reverb.buffer = impulsoReverb(ctx, 2.6)
+  ruido = bufferRuido(ctx, 2)
+}
+
+/**
+ * Habilita el sonido. Debe llamarse dentro del gesto del usuario (el toque de la entrada). Aquí solo se
+ * hace lo liviano: si los búferes no se generaron antes, se generan después de pintar la respuesta al
+ * toque (si no, retrasarían esa respuesta: INP).
+ */
+export function iniciarAudio() {
+  const c = prepararAudio(false)
+  if (!c) return
+  if (!ruido) requestAnimationFrame(() => window.setTimeout(generarBuferes, 0))
   // Desbloqueo en iOS: reproducir algo (silencioso) dentro del gesto.
-  const s = ctx.createBufferSource()
-  s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
-  s.connect(ctx.destination)
+  const s = c.createBufferSource()
+  s.buffer = c.createBuffer(1, 1, c.sampleRate)
+  s.connect(c.destination)
   s.start()
-  void ctx.resume()
+  void c.resume()
 }
 
 function impulsoReverb(c: AudioContext, segundos: number) {

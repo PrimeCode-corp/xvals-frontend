@@ -13,6 +13,7 @@ import { BotonConfirmar } from './BotonConfirmar';
 import { BotonSonido } from './BotonSonido';
 import { useAnchoMinimo } from './pantalla';
 import { usePausaFueraDePantalla } from '../vestimenta/animacion';
+import { useEscenaIniciada } from './escena';
 import { detenerMusica, iniciarMusica } from './musica';
 import { campanitaBoton, detenerPajaros, iniciarPajaros } from './sonidos';
 import { QUINCEANERA } from '../../datos';
@@ -565,14 +566,17 @@ const INICIO_PAJAROS_MS = 1900;
 const ANCHO_AMPLIO = 700;
 
 /** Hero de escritorio "Libro de cuento". */
-export function HeroPC({ abierta = false }: { abierta?: boolean }) {
+export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean; onLibroAbierto?: () => void }) {
   // El botón aparece poco antes de que termine la animación del libro
   // (al abrirse, la tapa gira y el contenido entra durante ~3 s).
   const amplio = useAnchoMinimo(ANCHO_AMPLIO);
   const pausaDecoracion = usePausaFueraDePantalla<HTMLDivElement>();
   const [libroAbierto, setLibroAbierto] = useState(false);
   const [mostrarBoton, setMostrarBoton] = useState(false);
-  const handleAbierto = useCallback(() => setLibroAbierto(true), []);
+  const handleAbierto = useCallback(() => {
+    setLibroAbierto(true);
+    onLibroAbierto?.();
+  }, [onLibroAbierto]);
   useEffect(() => {
     if (!libroAbierto) return;
     const t = window.setTimeout(() => {
@@ -591,19 +595,24 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
   //   }
   // }, [abierta])
 
+  // Música y pájaros arrancan con la escena (el toque de la entrada), no al montarse: el hero se monta
+  // antes, en pausa detrás del velo (vea EscenaIniciada).
+  const iniciada = useEscenaIniciada();
   useEffect(() => {
+    if (!iniciada) return;
     iniciarMusica();
 
     return () => {
       detenerMusica();
     };
-  }, []);
+  }, [iniciada]);
 
   // Pájaros: empiezan a cantar cuando terminan los polvos de hada.
   useEffect(() => {
+    if (!iniciada) return;
     iniciarPajaros(abierta ? 1500 : INICIO_PAJAROS_MS);
     return detenerPajaros;
-  }, [abierta]);
+  }, [abierta, iniciada]);
 
   return (
     // Sin fondo propio: el patrón del body (index.css) sigue sin cortes en la sección siguiente.

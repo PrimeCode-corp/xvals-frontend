@@ -34,7 +34,7 @@ function Hada({ anchor, path, sprites, escala = 1 }: { anchor: CSSProperties; pa
       {sprites.map((s) => (
         <div
           key={s.sheet}
-          className="absolute opacity-0"
+          className="absolute overflow-hidden opacity-0"
           style={{
             left: `${s.left * escala}cqh`,
             top: `${s.top * escala}cqh`,
@@ -45,14 +45,18 @@ function Hada({ anchor, path, sprites, escala = 1 }: { anchor: CSSProperties; pa
             animation: `${s.visible} ${DUR}`,
           }}
         >
+          {/* La hoja entera (frames × el ancho del cuadro) se corre con transform dentro del cuadro, que
+              recorta: así la mueve la tarjeta gráfica. Con background-position se calculaba y repintaba
+              en el hilo principal en cada cuadro, y la apertura daba tirones en celulares lentos. */}
           <div
-            className="absolute inset-0 bg-no-repeat"
+            className="absolute inset-y-0 left-0 bg-no-repeat"
             style={{
+              width: `${s.frames * 100}%`,
               backgroundImage: `url(${s.src})`,
-              backgroundPosition: '0 0',
-              backgroundSize: `${s.frames * 100}% 100%`,
-              animation: `${s.sheet} ${s.sheetDur} steps(${s.frames}, jump-none) ${s.sheetDelay} 1 both`,
-            }}
+              backgroundSize: '100% 100%',
+              '--fin': `${(-(s.frames - 1) / s.frames) * 100}%`,
+              animation: `xvHoja ${s.sheetDur} steps(${s.frames}, jump-none) ${s.sheetDelay} 1 both`,
+            } as CSSProperties}
           />
         </div>
       ))}
@@ -79,15 +83,28 @@ const hadaA: Sprite[] = [
   { src: img.hadaA[2], frames: 31, left: -14.966, top: -12.886, w: 17.784, h: 21.476, origin: '49.854% 52.785%', visible: 'xvV_C', sheet: 'xvSpC', sheetDur: '2.385s', sheetDelay: '4.8s' },
 ]
 
+/**
+ * Estela que se dibuja barriendo de un lado a otro. El barrido es una ventana que entra corriéndose
+ * (`${nombre}_v`) con la imagen corriéndose al revés dentro (`${nombre}_i`), así la imagen queda quieta:
+ * lo mismo que recortar con clip-path, pero solo con transform (lo mueve la tarjeta gráfica).
+ */
+function Estela({ className, giro, nombre }: { className: string; giro: string; nombre: string }) {
+  return (
+    <div className={`absolute overflow-hidden opacity-0 ${className}`} style={{ transform: giro, animation: `${nombre}_o ${DUR}` }}>
+      <div className="absolute inset-0 overflow-hidden" style={{ animation: `${nombre}_v ${DUR}` }}>
+        <img src={img.estela} alt="" className="absolute inset-0 size-full max-w-none" style={{ animation: `${nombre}_i ${DUR}` }} />
+      </div>
+    </div>
+  )
+}
+
 /** Secuencia de intro: dos hadas llegan, tiran del candado y se van volando. */
 export function Hadas() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-11">
       {/* Estelas */}
-      <img src={img.estela} alt="" className="absolute left-[3cqh] top-[7cqh] h-[14.88cqh] w-[46cqh] max-w-none opacity-0"
-        style={{ transform: 'rotate(10deg) scaleX(-1)', animation: `xvTrA ${DUR}` }} />
-      <img src={img.estela} alt="" className="absolute left-[2cqh] top-[64cqh] h-[12.29cqh] w-[38cqh] max-w-none opacity-0"
-        style={{ transform: 'rotate(-24deg) scaleX(-1)', animation: `xvTrB ${DUR}` }} />
+      <Estela className="left-[3cqh] top-[7cqh] h-[14.88cqh] w-[46cqh]" giro="rotate(10deg) scaleX(-1)" nombre="xvTrA" />
+      <Estela className="left-[2cqh] top-[64cqh] h-[12.29cqh] w-[38cqh]" giro="rotate(-24deg) scaleX(-1)" nombre="xvTrB" />
 
       {/* Destellos al tirar */}
       <div className="absolute top-1/2 left-[calc(100%-5.9cqh)] size-0">

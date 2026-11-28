@@ -30,6 +30,14 @@ export const precargarMusica = () =>
     r.arrayBuffer(),
   ));
 let decodificada: Promise<AudioBuffer> | null = null;
+/**
+ * Decodifica la canción de antemano (si ya hay contexto de audio, vea prepararAudio), para que no se
+ * haga cuando arranca la escena.
+ */
+export const decodificarMusica = () => {
+  const a = audioMaestro();
+  if (a) void buffer(a.ctx).catch(() => {});
+};
 const buffer = (c: AudioContext) =>
   (decodificada ??= precargarMusica().then((a) =>
     c.decodeAudioData(a.slice(0)),

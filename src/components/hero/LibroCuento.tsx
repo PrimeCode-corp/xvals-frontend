@@ -3,6 +3,7 @@ import { img } from './assets'
 import { Destello, EsquinaFlores, Flores } from './Decor'
 import { Hadas } from './Hadas'
 import { ES_MOVIL } from './pantalla'
+import { useEscenaIniciada } from './escena'
 import { abrirLibro, ardillaContenta, ardillaCuriosa, ardillaRoce, ardillaSusto, candado, centelleo, polvoDeHada, rafaga } from './sonidos'
 import { EVENTO, FAMILIA, QUINCEANERA } from '../../datos'
 import { ModalUbicacion } from '../confirmar/Ubicacion'
@@ -89,10 +90,12 @@ const SONIDOS_ARDILLA: [number, () => void][] = [
 /** Interior del libro: la invitación propiamente dicha. */
 function Pagina() {
   const [verMapa, setVerMapa] = useState(false)
+  const iniciada = useEscenaIniciada()
   useEffect(() => {
+    if (!iniciada) return
     const timers = SONIDOS_ARDILLA.map(([ms, sonar]) => window.setTimeout(sonar, ms))
     return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [])
+  }, [iniciada])
 
   return (
     <>
@@ -308,7 +311,7 @@ function Tapa({ unlocked }: { unlocked: boolean }) {
           <div aria-hidden="true" className="absolute top-[24%] left-[20%] h-[53%] w-[60%] rounded-full"
             style={{ background: 'radial-gradient(ellipse at 50% 40%, #FFF8F3, #FCE6EC 70%, #F7D2DE)' }} />
           <img src={img.marcoNombre} alt="" aria-hidden="true" className="absolute inset-0 size-full object-contain drop-shadow-[0_0.3cqh_0.5cqh_rgba(122,46,80,0.3)]" />
-          <span className="relative mt-[0.4cqh] font-pinyon text-[6.6cqh] leading-none animate-[xvShine_6s_linear_infinite]"
+          <span className={`relative mt-[0.4cqh] font-pinyon text-[6.6cqh] leading-none ${ES_MOVIL ? '' : 'animate-[xvShine_6s_linear_infinite]'}`}
             style={textoBrillo('#8E2A55 0%, #C74F7A 30%, #F7A8C2 42%, #B23E6B 55%, #8E2A55 75%, #C74F7A 100%')}>
             {QUINCEANERA.nombre}
           </span>
@@ -347,9 +350,12 @@ function Tapa({ unlocked }: { unlocked: boolean }) {
         </div>
       </div>
 
-      {/* Reflejo que barre la tapa */}
-      <div aria-hidden="true" className="absolute inset-0 bg-size-[300%_100%] animate-[xvSweep_5s_linear_infinite]"
-        style={{ backgroundImage: 'linear-gradient(110deg, transparent 40%, rgba(255, 240, 200, 0.22) 50%, transparent 60%)' }} />
+      {/* Reflejo que barre la tapa: una franja que cruza con transform dentro de la tapa (que recorta).
+          Con background-position se repintaba todo el libro en cada cuadro durante la apertura. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 animate-[xvSweep_5s_linear_infinite]"
+          style={{ backgroundImage: 'linear-gradient(110deg, transparent 40%, rgba(255, 240, 200, 0.22) 50%, transparent 60%)' }} />
+      </div>
     </div>
   )
 }
@@ -437,7 +443,10 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
     }
   }
 
+  // La apertura cuenta desde que arranca la escena (el toque), no desde que se monta (vea EscenaIniciada).
+  const iniciada = useEscenaIniciada()
   useEffect(() => {
+    if (!iniciada) return
     const unlock = window.setTimeout(() => setState((s) => (s.opened ? s : { ...s, unlocked: true })), 2970)
     const open = window.setTimeout(() => setState((s) => (s.opened ? s : { ...s, opened: true })), 4800)
     return () => {
@@ -445,7 +454,7 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
       window.clearTimeout(open)
       window.clearTimeout(clickTimer.current)
     }
-  }, [])
+  }, [iniciada])
 
   const opened = state.opened || abierta
   const unlocked = state.unlocked || opened
@@ -457,10 +466,10 @@ export function LibroCuento({ abierta = false, onAbierto }: { abierta?: boolean;
 
   // Sonidos de la intro, sincronizados con las animaciones de Hadas (ciclo de 7.8 s).
   useEffect(() => {
-    if (!fairies) return
+    if (!fairies || !iniciada) return
     const timers = SONIDOS_INTRO.map(([ms, sonar]) => window.setTimeout(sonar, ms))
     return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [fairies])
+  }, [fairies, iniciada])
   useEffect(() => {
     if (fairies && unlocked) candado()
   }, [fairies, unlocked])

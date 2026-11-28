@@ -108,7 +108,13 @@ export function precargarImagenesHero(alAvanzar?: AvancePrecarga): { promesa: Pr
       const i = new Image()
       i.fetchPriority = 'high'
       i.decoding = 'async'
-      i.onload = i.onerror = alTerminar
+      // Además de bajarla, se decodifica ya (en segundo plano): así no se decodifica toda junta en el
+      // primer cuadro de la escena, que es lo que la trababa al arrancar.
+      i.onload = () => {
+        void i.decode?.().catch(() => {})
+        alTerminar()
+      }
+      i.onerror = alTerminar
       i.src = u
     }
     // Primero las de la propia entrada (tiara, divisor, sello): si compitieran con todo el hero,

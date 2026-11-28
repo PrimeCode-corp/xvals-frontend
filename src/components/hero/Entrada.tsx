@@ -48,6 +48,8 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
   const [oculta, setOculta] = useState(false)
   const saliendo = tocada && lista
   const preparando = tocada && !lista
+  // Si tuvo que esperar, el velo se va diciendo "Preparando…" (no vuelve a "Toca para abrir").
+  const [espero, setEspero] = useState(false)
 
   useEffect(() => {
     if (!saliendo) return
@@ -61,6 +63,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
   const entrar = () => {
     if (tocada) return
     setTocada(true)
+    if (!lista) setEspero(true)
     onEntrar()
   }
 
@@ -128,7 +131,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1 }: {
         {/* Aparece a los 1.4 s; si se toca antes y hay que esperar, el "preparando" se ve enseguida. */}
         <span className="mt-6 flex flex-col items-center font-cinzel text-[13px] tracking-[3px] text-[#7A2E50] animate-[hFade_1s_ease_1.4s_both]"
           style={preparando ? { animation: 'none' } : undefined} aria-live="polite">
-          {!preparando ? (
+          {!preparando && !espero ? (
             <span key="lista" className="inline-block animate-[hFade_0.6s_ease_both]">
               <span className="inline-block animate-[xvHint_2s_ease-in-out_infinite]">TOCA PARA ABRIR TU INVITACIÓN</span>
             </span>

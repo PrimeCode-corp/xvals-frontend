@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Entrada } from './components/hero/Entrada'
-import { iniciarAudio } from './components/hero/sonidos'
-import { precargarMusica } from './components/hero/musica'
+import { iniciarAudio, prepararAudio } from './components/hero/sonidos'
+import { decodificarMusica, precargarMusica } from './components/hero/musica'
 import { precargarImagenesHero } from './components/hero/assets'
 import { nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
@@ -20,7 +20,9 @@ function App() {
   const [entrado, setEntrado] = useState(false)
   const entrar = useCallback(() => {
     iniciarAudio()
-    setEntrado(true)
+    // Primero se pinta la respuesta al toque (el velo empieza a irse) y recién en el cuadro siguiente
+    // arranca la escena, que es pesada: si no, la pantalla tardaba casi 1 s en reaccionar (INP).
+    requestAnimationFrame(() => window.setTimeout(() => setEntrado(true), 0))
   }, [])
   // Código de la invitación en el enlace (/i/<token> o ?i=…): con él se piden los datos del invitado a la API.
   const invitado = useEstadoInvitado()
@@ -39,11 +41,18 @@ function App() {
     const imagenes = precargarImagenesHero((hechas, total) => setProgreso(total ? hechas / total : 1))
     void Promise.allSettled([cargarSecciones(), imagenes.promesa]).then(listo)
     const t = window.setTimeout(listo, ESPERA_MAXIMA_MS)
-    void precargarMusica()
+    // Audio listo de antemano: el contexto (en pausa hasta el toque), su reverb y la canción decodificada.
+    // Hecho en un rato libre de la entrada, el toque solo lo reanuda y la escena arranca sin tirones.
+    const enReposo = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300))
+    const r = enReposo(() => {
+      prepararAudio()
+      void precargarMusica().then(decodificarMusica, () => {})
+    })
     return () => {
       vigente = false
       imagenes.dejar()
       window.clearTimeout(t)
+      ;(window.cancelIdleCallback ?? window.clearTimeout)(r)
     }
   }, [valida])
   // Sin un código válido no se muestra la invitación.
@@ -52,10 +61,12 @@ function App() {
 
   return (
     <>
-      {/* Se monta tras el toque y con el chunk ya descargado (vea arriba): el Suspense no llega a esperar. */}
-      {entrado && preparada && (
+      {/* Se monta en cuanto está todo descargado, aún detrás del velo y en pausa: así el montaje y el
+          primer pintado (pesados) no caen en el toque, que solo la arranca (iniciada). El chunk ya está
+          descargado (vea arriba): el Suspense no llega a esperar. */}
+      {preparada && (
         <Suspense fallback={null}>
-          <Secciones />
+          <Secciones iniciada={entrado} />
         </Suspense>
       )}
       <Entrada invitado={nombreInvitado(invitado.datos) || undefined} onEntrar={entrar} lista={preparada} progreso={progreso} />

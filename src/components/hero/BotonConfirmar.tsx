@@ -3,7 +3,8 @@ import { img } from './assets'
 import { desplazarA } from './desplazar'
 import { Brillo } from './Decor'
 
-const REVELAR_FLORA = 'hReveal 1.8s cubic-bezier(0.3, 0.7, 0.2, 1) 0.35s both'
+/** Tiempos de la entrada de las flores (hReveal_o/_v/_i en hero.css, todas con los mismos). */
+const REVELAR_FLORA = '1.8s cubic-bezier(0.3, 0.7, 0.2, 1) 0.35s both'
 
 /**
  * Botón "Confirmar asistencia" con sus flores a los lados.
@@ -22,10 +23,18 @@ export function BotonConfirmar({ visible, destino, paso, className = '', grande 
   const ir = (e: MouseEvent<HTMLAnchorElement>) => {
     if (desplazarA(destino)) e.preventDefault()
   }
+  // Las flores se despliegan barriendo: una ventana que entra corriéndose (_v) con la imagen corriéndose
+  // al revés dentro (_i), así queda quieta. Es lo que hacía clip-path, pero solo con transform: lo mueve
+  // la tarjeta gráfica y no traba la escena. shrink-0: en la fila no deben encogerse (como el <img> de antes).
+  const anim = (nombre: string) => (visible ? `${nombre} ${REVELAR_FLORA}` : 'none')
   const flora = (espejo: boolean) => (
-    <img src={img.floraCta} alt="" aria-hidden="true"
-      className={`${grande ? (espejo ? '-ml-3.5' : '-mr-3.5') + ' h-[88px] w-[300px]' : (espejo ? '-ml-3' : '-mr-3') + ' h-[82px] w-[280px]'} object-contain`}
-      style={{ transform: espejo ? 'scaleX(-1)' : undefined, animation: visible ? REVELAR_FLORA : 'none', opacity: visible ? undefined : 0 }} />
+    <span aria-hidden="true"
+      className={`relative block shrink-0 overflow-hidden ${grande ? (espejo ? '-ml-3.5' : '-mr-3.5') + ' h-[88px] w-[300px]' : (espejo ? '-ml-3' : '-mr-3') + ' h-[82px] w-[280px]'}`}
+      style={{ transform: espejo ? 'scaleX(-1)' : undefined, animation: anim('hReveal_o'), opacity: visible ? undefined : 0 }}>
+      <span className="absolute inset-0 overflow-hidden" style={{ animation: anim('hReveal_v') }}>
+        <img src={img.floraCta} alt="" className="absolute inset-0 size-full max-w-none object-contain" style={{ animation: anim('hReveal_i') }} />
+      </span>
+    </span>
   )
 
   return (
