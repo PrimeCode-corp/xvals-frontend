@@ -132,7 +132,19 @@ const ROSAS: Rosa[] = [
  * En pantallas angostas las columnas se apilan (formulario arriba, regalo y evento abajo) en un lienzo
  * de este ancho: el formulario (620) y el carruaje que sobresale a la derecha del pergamino (540 + 84).
  */
-const ANCHO_MOVIL = 680
+/*
+ * Celular: solo el formulario y, debajo, el regalo (sin "Te esperamos"/carruaje: la fecha y el lugar ya
+ * están en el libro). El formulario se arma más angosto (460 en vez de 620, clase xf-movil en
+ * confirmar.css): así, escalado al ancho del libro del hero (vea HeroPC: ancho de pantalla − 32 px hasta
+ * 472.5), letras y controles se ven ~35 % más grandes y el contenido crece hacia abajo. El regalo (540 de
+ * ancho fijo) se achica para entrar en ese ancho.
+ */
+const ANCHO_MOVIL = 460
+const ESCALA_REGALO_MOVIL = ANCHO_MOVIL / 540
+const cajaDelLibro = (ancho: number, alto: number) => ({
+  ancho: Math.min(((alto - 96) * 9) / 16, ancho - 32, 472.5),
+  alto: Math.min(alto - 96, ((ancho - 32) * 16) / 9, 840),
+})
 const LIMITE_MOVIL = 768
 
 /** Escala del lienzo para que quepa en la sección (nunca mayor que el diseño) y si se apila en una columna. */
@@ -146,8 +158,9 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect
       // En el celular la sección crece con el contenido: solo manda el ancho.
+      const caja = cajaDelLibro(width, document.documentElement.clientHeight)
       setMedida(width < LIMITE_MOVIL
-        ? { escala: Math.min(1, (width - 8) / ANCHO_MOVIL), movil: true }
+        ? { escala: caja.ancho / ANCHO_MOVIL, movil: true }
         : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false })
     })
     ro.observe(el)
@@ -179,8 +192,10 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>, movil: boole
       timers.push(window.setTimeout(() => { if (enPantalla.current) f() }, s * 1000))
     en(0.3, () => polvoDeHada({ dur: 0.9, panDesde: -0.6, panHasta: -0.1 })) // título del formulario
     if (!movil) en(1.25, () => rosasVuelan({ pan: 0.4 })) // las rosas descubren el regalo (no en el celular)
-    en(1.2, () => desenrollar({ dur: 1.3, pan: 0.4 })) // pergamino de "Te esperamos"
-    en(2.2, () => carruaje({ dur: 1.7, pan: 0.45 })) // llega el carruaje
+    if (!movil) {
+      en(1.2, () => desenrollar({ dur: 1.3, pan: 0.4 })) // pergamino de "Te esperamos" (no en el celular)
+      en(2.2, () => carruaje({ dur: 1.7, pan: 0.45 })) // llega el carruaje
+    }
     return () => timers.forEach((t) => window.clearTimeout(t))
   }, [visto, enPantalla, movil])
 }
@@ -644,7 +659,7 @@ function Formulario() {
 
   return (
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
-      className="relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+      className="xf-form relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
       // Mismo alto visible que el regalo + "Te esperamos" (simetría): el título queda arriba y los campos se centran en el resto.
       style={{ minHeight: FORM_HASTA - FORM_DESDE, marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
@@ -981,7 +996,7 @@ function Formulario() {
 /** Espera a leer el enlace antes de montar el formulario (los datos bloqueados son valores iniciales). */
 function FormularioListo() {
   const estado = useEstadoInvitado()
-  if (estado.estado === 'cargando') return <div className="w-[620px] flex-none" />
+  if (estado.estado === 'cargando') return <div className="xf-form w-[620px] flex-none" />
   return <Formulario />
 }
 
@@ -1102,12 +1117,16 @@ export function ConfirmarAsistencia() {
       {visto ? (
         <>
           {movil ? (
-            // Celular: columnas apiladas; la sección crece con el contenido (bajo el arco y su medallón).
+            // Celular: formulario y regalo apilados (vea ANCHO_MOVIL); la sección crece con el contenido.
             <div className="relative z-3 flex justify-center pt-[96px] pb-[72px]">
               <div style={{ width: ANCHO_MOVIL * escala, height: altoLienzo * escala }}>
-                <div ref={refLienzo} className="flex origin-top-left flex-col items-center gap-4" style={{ width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
+                <div ref={refLienzo} className="xf-movil flex origin-top-left flex-col items-center gap-4" style={{ width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
                   <FormularioListo />
-                  {columna}
+                  <div style={{ width: ANCHO_MOVIL, height: 368 * ESCALA_REGALO_MOVIL }}>
+                    <div className="origin-top-left" style={{ width: 540, transform: `scale(${ESCALA_REGALO_MOVIL})` }}>
+                      <Regalo movil />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

@@ -52,8 +52,8 @@ export const img = {
   /** La única mariposa: todas las que vuelan en la invitación usan esta imagen. */
   mariposa: f('mariposa-1'),
   /**
-   * Hojas de las hadas. En el celular, las de movil/: 80 % de la resolución y algo más comprimidas
-   * (mismos fotogramas; Hadas.tsx no cambia: la hoja se estira a su cuadro).
+   * Hojas de las hadas. En el celular, las de movil/: 64 % de la resolución y algo más comprimidas
+   * (mismos fotogramas). Allí además se dibujan un 20 % más pequeñas (ESCALA_MOVIL en Hadas.tsx).
    */
   hadaA: [m('hada-a-1'), m('hada-a-2'), m('hada-a-3')],
   hadaB: [m('hada-b-1'), m('hada-b-2'), m('hada-b-3')],

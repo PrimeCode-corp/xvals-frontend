@@ -132,3 +132,10 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 .mp-pasos[data-paso="0"] li:nth-child(1),.mp-pasos[data-paso="1"] li:nth-child(2){background:#FBE3EC;color:#6B2440}
 .mp-pasos[data-paso="0"] li:nth-child(1) span,.mp-pasos[data-paso="1"] li:nth-child(2) span{background:#C2577F;color:#fff}
 .mp-pasos[data-paso="2"] .mp-llegaste{color:#8E2A55}
+/* Celular (vea ANCHO_MOVIL en ConfirmarAsistencia): formulario más angosto, así se escala más grande; y las
+   letras más chicas (etiquetas, campos) un poco más grandes todavía. */
+.xf-movil .xf-form{width:460px}
+.xf-movil .xf-label{font-size:12px}
+.xf-movil .xf-input{height:46px;font-size:19px}
+.xf-movil textarea.xf-input{min-height:78px}
+.xf-movil .xf-att-grande span{height:58px;font-size:21px}

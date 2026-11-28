@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { img } from './assets'
+import { ES_MOVIL } from './pantalla'
 
 const DUR = '7.8s linear both'
 
@@ -77,6 +78,9 @@ const hadaB: Sprite[] = [
  */
 const ESCALA_HADA_B = 0.85
 
+/** En el celular las dos hadas se ven un 20 % más pequeñas (siguen tirando del candado desde la mano). */
+const ESCALA_MOVIL = ES_MOVIL ? 0.8 : 1
+
 const hadaA: Sprite[] = [
   { src: img.hadaA[0], frames: 10, left: -13.861, top: -6.803, w: 14.352, h: 16.744, origin: '96.58% 40.629%', visible: 'xvV_A', sheet: 'xvSpA', sheetDur: '1.583s', sheetDelay: '0.1s' },
   { src: img.hadaA[1], frames: 25, left: -14.853, top: -12.606, w: 15.6, h: 22.464, origin: '95.214% 56.117%', visible: 'xvV_Bs', sheet: 'xvSpBs', sheetDur: '3.267s', sheetDelay: '1.6s' },
@@ -119,8 +123,8 @@ export function Hadas() {
       <img src={img.estrella2} alt="" className="absolute top-[39cqh] left-[calc(100%-13cqh)] h-[2.3cqh] w-[2.2cqh] opacity-0" style={{ animation: `xvSt2 ${DUR}` }} />
       <img src={img.estrella1} alt="" className="absolute top-[18cqh] left-[calc(100%-10cqh)] h-[3.2cqh] w-[3cqh] opacity-0" style={{ animation: `xvSt3 ${DUR}` }} />
 
-      <Hada anchor={{ left: 'calc(100% - 8.5cqh)', top: 'calc(50% + 0.6cqh)' }} path="xvPB" sprites={hadaB} escala={ESCALA_HADA_B} />
-      <Hada anchor={{ left: 'calc(100% + 0.4cqh)', top: '30cqh' }} path="xvPA" sprites={hadaA} />
+      <Hada anchor={{ left: 'calc(100% - 8.5cqh)', top: 'calc(50% + 0.6cqh)' }} path="xvPB" sprites={hadaB} escala={ESCALA_HADA_B * ESCALA_MOVIL} />
+      <Hada anchor={{ left: 'calc(100% + 0.4cqh)', top: '30cqh' }} path="xvPA" sprites={hadaA} escala={ESCALA_MOVIL} />
     </div>
   )
 }
