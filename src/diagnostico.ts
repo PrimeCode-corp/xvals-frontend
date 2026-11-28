@@ -1,5 +1,5 @@
 /*
- * Diagnóstico de la carga: con `?diag` en el enlace se muestra en una esquina cuándo ocurrió cada paso
+ * Diagnóstico de la carga (solo con VITE_DEBUG=true): con `?diag` en el enlace se muestra en una esquina cuándo ocurrió cada paso
  * (ms desde que se abrió la página). Sirve para saber, si alguna vez la carga tarda, si fue el backend
  * (datos), el CSS o el JS. Los pasos los marca window.__xvTiempos (definido en index.html).
  */
@@ -12,7 +12,7 @@ declare global {
 
 export function iniciarDiagnostico() {
   window.__xvTiempos?.marcar('JS de la app listo')
-  if (!new URLSearchParams(window.location.search).has('diag')) return
+  if (import.meta.env.VITE_DEBUG !== 'true' || !new URLSearchParams(window.location.search).has('diag')) return
   const panel = document.createElement('pre')
   panel.style.cssText =
     'position:fixed;left:6px;bottom:6px;z-index:9999;margin:0;padding:6px 8px;border-radius:6px;' +

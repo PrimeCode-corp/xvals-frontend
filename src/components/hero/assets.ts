@@ -51,8 +51,12 @@ export const img = {
   marcoPagina: f('marco-pagina'),
   /** La única mariposa: todas las que vuelan en la invitación usan esta imagen. */
   mariposa: f('mariposa-1'),
-  hadaA: [f('hada-a-1'), f('hada-a-2'), f('hada-a-3')],
-  hadaB: [f('hada-b-1'), f('hada-b-2'), f('hada-b-3')],
+  /**
+   * Hojas de las hadas. En el celular, las de movil/: 80 % de la resolución y algo más comprimidas
+   * (mismos fotogramas; Hadas.tsx no cambia: la hoja se estira a su cuadro).
+   */
+  hadaA: [m('hada-a-1'), m('hada-a-2'), m('hada-a-3')],
+  hadaB: [m('hada-b-1'), m('hada-b-2'), m('hada-b-3')],
   flores: {
     esquina: f('flores-esquina'),
     ramo: f('flores-ramo'),
