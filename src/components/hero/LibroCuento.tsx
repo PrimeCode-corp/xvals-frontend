@@ -6,7 +6,7 @@ import { ES_MOVIL } from './pantalla'
 import { useEscenaIniciada } from './escena'
 import { abrirLibro, ardillaContenta, ardillaCuriosa, ardillaRoce, ardillaSusto, candado, centelleo, polvoDeHada, rafaga } from './sonidos'
 import { EVENTO, FAMILIA, QUINCEANERA } from '../../datos'
-import { ModalUbicacion } from '../confirmar/Ubicacion'
+import { ModalUbicacion } from '../confirmar/modales'
 import { desplazarA } from './desplazar'
 import '../confirmar/confirmar.css'
 

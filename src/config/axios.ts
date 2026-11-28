@@ -1,30 +1,12 @@
 import axios from 'axios'
+import { API_URL, ErrorApi } from './entorno'
+
+export { API_SIMULADA, API_URL, ErrorApi } from './entorno'
 
 /*
  * Configuración de Axios: un solo cliente para hablar con Django (contrato en docs/API-DJANGO.md).
  * Las llamadas a los endpoints están en src/api.ts.
  */
-
-/**
- * URL del backend (VITE_API_URL en el .env), sin barra final y sin `/api`: las rutas de src/api.ts ya empiezan con
- * `/api/`. Se acepta también con `/api` al final (así la escribe la documentación del backend).
- */
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '').replace(/\/api$/, '')
-
-/** No hay backend configurado: src/api.ts simula las respuestas y no usa este cliente. */
-export const API_SIMULADA = !API_URL
-
-/** Error con respuesta HTTP del backend: su código y su cuerpo JSON. */
-export class ErrorApi extends Error {
-  status: number
-  /** Cuerpo JSON de la respuesta de error (p. ej. intentos_restantes, reenviar_en). */
-  datos: Record<string, unknown>
-  constructor(status: number, datos: Record<string, unknown> = {}) {
-    super(`API respondió ${status}`)
-    this.status = status
-    this.datos = datos
-  }
-}
 
 /**
  * Bearer de la API (VITE_API_BEARER en el .env). El backend lo exige en toda la API salvo en `POST /api/respuestas/`,

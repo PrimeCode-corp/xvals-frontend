@@ -10,7 +10,10 @@
  * solo el código de invitación CODIGO_PRUEBA es válido y el código de verificación es OTP_PRUEBA.
  */
 
-import { API_SIMULADA, ErrorApi, cliente } from './config/axios'
+import { API_SIMULADA, ErrorApi } from './config/entorno'
+
+/** El cliente Axios se carga en la primera llamada real (no hace falta para mostrar la invitación). */
+const cliente = () => import('./config/axios').then((m) => m.cliente)
 
 export { API_SIMULADA, ErrorApi }
 
@@ -197,7 +200,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
 
 async function llamar<T>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown, token?: string): Promise<T> {
   if (API_SIMULADA) return simular<T>(metodo, ruta, cuerpo)
-  const r = await cliente.request<T>({
+  const r = await (await cliente()).request<T>({
     method: metodo,
     url: ruta,
     data: cuerpo,

@@ -1,13 +1,33 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+/**
+ * El CSS no bloquea el primer pintado: la pantalla de carga de index.html trae sus estilos en línea y
+ * puede verse antes. Cada hoja se pide como preload y se aplica sola al llegar (onload); App no muestra
+ * la entrada hasta que están aplicadas (src/css.ts), así nunca se ve sin estilos. Solo en el build: en
+ * desarrollo Vite inyecta el CSS desde el JS.
+ */
+function cssSinBloquear(): Plugin {
+  return {
+    name: 'css-sin-bloquear',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) =>
+        html.replace(/<link rel="stylesheet" crossorigin href="([^"]+\.css)">/g, (_, href: string) =>
+          `<link rel="preload" as="style" crossorigin href="${href}" data-css-diferido onload="this.onload=null;this.rel='stylesheet'">` +
+          `<noscript><link rel="stylesheet" crossorigin href="${href}"></noscript>`),
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Mismo criterio que src/config/axios.ts: sin barra final y sin `/api`.
   const api = loadEnv(mode, process.cwd(), 'VITE_').VITE_API_URL?.replace(/\/+$/, '').replace(/\/api$/, '')
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), cssSinBloquear()],
     // En desarrollo, `/api/…` se reenvía al backend: el navegador ve un solo origen y no aplica CORS.
     // En producción el backend debe tener el dominio de la invitación en CORS_ALLOWED_ORIGINS.
     // `host: true` escucha en todas las interfaces: se puede abrir desde el celular en la misma red

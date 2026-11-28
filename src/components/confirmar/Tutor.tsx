@@ -3,11 +3,8 @@ import { createPortal } from 'react-dom'
 import { img } from '../hero/assets'
 import { conf } from './assets'
 import { Brillo } from '../hero/Decor'
+import { EDAD_AUTORIZA, type Tutor } from './tutor-datos'
 
-/** Edad desde la que el invitado puede autorizar por sí mismo el uso de sus datos. */
-export const EDAD_AUTORIZA = 14
-
-export type Tutor = { parentesco: 'Madre' | 'Padre' | 'Tutor legal'; nombre: string; dni: string }
 const PARENTESCOS: Tutor['parentesco'][] = ['Madre', 'Padre', 'Tutor legal']
 
 const reglas = {

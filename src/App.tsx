@@ -6,6 +6,7 @@ import { precargarImagenesHero } from './components/hero/assets'
 import { nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
 import { CargandoInvitacion, ErrorInvitacion } from './components/ErrorInvitacion'
+import { cssCargado, cssListo } from './css'
 
 // Las secciones van en un chunk aparte: se descargan mientras se ve la entrada (vea el efecto de abajo).
 const cargarSecciones = () => import('./components/Secciones')
@@ -55,8 +56,14 @@ function App() {
       ;(window.cancelIdleCallback ?? window.clearTimeout)(r)
     }
   }, [valida])
+  // El CSS llega sin bloquear el primer pintado (vea src/css.ts): hasta que está aplicado se sigue viendo
+  // la pantalla de carga, que trae sus estilos en index.html.
+  const [css, setCss] = useState(cssCargado)
+  useEffect(() => {
+    if (!css) void cssListo.then(() => setCss(true))
+  }, [css])
   // Sin un código válido no se muestra la invitación.
-  if (invitado.estado === 'cargando') return <CargandoInvitacion />
+  if (invitado.estado === 'cargando' || !css) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
 
   return (

@@ -7,12 +7,12 @@ import { candado, carruaje, centelleo, desenrollar, polvoDeHada, respuestaEnviad
 import { useEnPantalla, usePausaFueraDePantalla, useVisto, VUELOS_DER, VUELOS_IZQ, type Vuelo } from '../vestimenta/animacion'
 import '../vestimenta/vestimenta.css'
 import { conf } from './assets'
-import { Ficha, ModalConfirmarEnvio, Renglon, type Verificacion } from './ConfirmarEnvio'
+import { Ficha, Renglon } from './Ficha'
+import type { Verificacion } from './ConfirmarEnvio'
 import { enlaceSoporte, telefonoVisible } from './soporte'
-import { ModalPolitica } from './Politica'
-import { ModalUbicacion } from './Ubicacion'
-import { ModalQrYape } from './QrYape'
-import { EDAD_AUTORIZA, ModalTutor, type Tutor } from './Tutor'
+import { EDAD_AUTORIZA, type Tutor } from './tutor-datos'
+import { ModalConfirmarEnvio, ModalPolitica, ModalQrYape, ModalTutor, ModalUbicacion } from './modales'
+import { precargarModales } from './cargar-modales'
 import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
 import { nombreInvitado } from '../../invitacion'
@@ -1076,6 +1076,8 @@ function Evento() {
 
 /** Sección "Confirma tu asistencia": formulario, regalo y datos del evento. */
 export function ConfirmarAsistencia() {
+  // Las ventanas (verificación, política, ubicación…) van en archivos aparte: se bajan ahora, en un rato libre.
+  useEffect(() => precargarModales(), [])
   const [ref, visto] = useVisto<HTMLElement>()
   const { escala, movil } = useEscala(ref)
   const [refLienzo, altoLienzo] = useAltoLienzo(visto && movil)
