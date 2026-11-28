@@ -16,7 +16,7 @@
 @keyframes vFly1{0%{left:-120px;top:150px}25%{top:110px}50%{top:170px}75%{top:120px}100%{left:calc(100% + 120px);top:140px}}
 @keyframes vFly2{0%{left:-120px;top:330px}30%{top:290px}60%{top:350px}100%{left:calc(100% + 120px);top:300px}}
 /* Pétalos: caen (contenedor) mientras se mecen y giran (pétalo). */
-@keyframes vCae{from{transform:translateY(-60px)}to{transform:translateY(calc(max(720px,100svh) + 60px))}}
+@keyframes vCae{from{transform:translateY(-60px)}to{transform:translateY(calc(max(540px,100svh) + 60px))}}
 @keyframes vVaiven{0%,100%{transform:translateX(-24px) rotate(-30deg) rotateX(0deg)}50%{transform:translateX(24px) rotate(40deg) rotateX(65deg)}}
 /* Chispa que sale disparada una vez (--dx, --dy). */
 @keyframes vChispa{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}

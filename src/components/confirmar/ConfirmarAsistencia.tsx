@@ -128,20 +128,44 @@ const ROSAS: Rosa[] = [
   [86, -79, -92, 204, 0, 36.1, 46.3, 57, 56, 0, 0.94, 1.05, 1.62],
 ]
 
-/** Escala del lienzo para que quepa en la sección (nunca mayor que el diseño). */
+/**
+ * En pantallas angostas las columnas se apilan (formulario arriba, regalo y evento abajo) en un lienzo
+ * de este ancho: el formulario (620) y el carruaje que sobresale a la derecha del pergamino (540 + 84).
+ */
+const ANCHO_MOVIL = 680
+const LIMITE_MOVIL = 768
+
+/** Escala del lienzo para que quepa en la sección (nunca mayor que el diseño) y si se apila en una columna. */
 function useEscala(ref: RefObject<HTMLElement | null>) {
-  const [escala, setEscala] = useState(1)
+  const [medida, setMedida] = useState({ escala: 1, movil: false })
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect
-      setEscala(Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO))
+      // En el celular la sección crece con el contenido: solo manda el ancho.
+      setMedida(width < LIMITE_MOVIL
+        ? { escala: Math.min(1, (width - 8) / ANCHO_MOVIL), movil: true }
+        : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false })
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [ref])
-  return escala
+  return medida
+}
+
+/** Alto real (sin escalar) del lienzo apilado: el formulario cambia de alto según lo que se elija. */
+function useAltoLienzo(activo: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [alto, setAlto] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!activo || !el) return
+    const ro = new ResizeObserver(([e]) => setAlto(e.contentRect.height))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [activo])
+  return [ref, alto] as const
 }
 
 /** Sonidos de la entrada (s desde que la sección entra en pantalla). */
@@ -174,7 +198,7 @@ function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) 
 }
 
 /** Fondo: luz, arco, nubes, ramos, mariposas y destellos. */
-function Decoracion() {
+function Decoracion({ movil }: { movil: boolean }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Viñeteado: se desvanece arriba para empatar con el borde inferior de la sección anterior */}
@@ -198,11 +222,12 @@ function Decoracion() {
       <div className="absolute right-[1.5%] bottom-[2%] w-[min(16vw,230px)] -rotate-8">
         <img loading="lazy" decoding="async" src={img.decorDer} alt="" className="w-full origin-[80%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 10s ease-in-out infinite' }} />
       </div>
-      <Enjambre vuelos={VUELOS_IZQ} style={{ left: '1%', top: '22%', width: '5%', height: '40%' }} />
-      <Enjambre vuelos={VUELOS_DER} style={{ left: '94%', top: '20%', width: '5%', height: '30%' }} />
-      {DESTELLOS.map(([pos, size, dur, delay], i) => (
-        <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />
-      ))}
+      {/* En el celular no se montan: las mariposas recargan la animación y los destellos quedan tapados por las tarjetas */}
+      {!movil && (
+        <>
+          <Enjambre vuelos={VUELOS_IZQ} style={{ left: '1%', top: '22%', width: '5%', height: '40%' }} />           <Enjambre vuelos={VUELOS_DER} style={{ left: '94%', top: '20%', width: '5%', height: '30%' }} />           {DESTELLOS.map(([pos, size, dur, delay], i) => (             <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />           ))}
+        </>
+      )}
       {/* Nubes de arriba (volteadas) */}
       <div className="absolute inset-0 z-1">
         <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(720px,100svh))] w-[min(25vw,360px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
@@ -1040,29 +1065,49 @@ function Evento() {
 /** Sección "Confirma tu asistencia": formulario, regalo y datos del evento. */
 export function ConfirmarAsistencia() {
   const [ref, visto] = useVisto<HTMLElement>()
-  const escala = useEscala(ref)
+  const { escala, movil } = useEscala(ref)
+  const [refLienzo, altoLienzo] = useAltoLienzo(visto && movil)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla)
 
+  const columna = (
+    <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP }}>
+      <Regalo />
+      <Evento />
+    </div>
+  )
+
   return (
     <section ref={ref} id="confirmar" aria-labelledby="confirmar-titulo"
-      className="relative h-[max(720px,100svh)] overflow-hidden font-cormorant text-[#6B2B45]">
-      <Decoracion />
+      className={`relative overflow-hidden font-cormorant text-[#6B2B45] ${movil ? 'min-h-svh' : 'h-[max(720px,100svh)]'}`}>
+      <Decoracion movil={movil} />
       {visto ? (
         <>
-          <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
-            <div style={{ width: ANCHO * escala, height: ALTO * escala }}>
-              <div className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, height: ALTO, transform: `scale(${escala})` }}>
-                <FormularioListo />
-                <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP }}>
-                  <Regalo />
-                  <Evento />
+          {movil ? (
+            // Celular: columnas apiladas; la sección crece con el contenido (bajo el arco y su medallón).
+            <div className="relative z-3 flex justify-center pt-[96px] pb-[72px]">
+              <div style={{ width: ANCHO_MOVIL * escala, height: altoLienzo * escala }}>
+                <div ref={refLienzo} className="flex origin-top-left flex-col items-center gap-4" style={{ width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
+                  <FormularioListo />
+                  {columna}
                 </div>
               </div>
             </div>
-          </div>
-          <div aria-hidden="true" className="absolute z-2 h-[65.56px] w-[56px] bg-no-repeat"
-            style={{ backgroundImage: `url(${img.pajaros.azul})`, backgroundSize: '400% 100%', animation: 'vFlap .5s steps(4, jump-none) infinite, vFly1 26s linear 1.5s infinite backwards' }} />
+          ) : (
+            <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
+              <div style={{ width: ANCHO * escala, height: ALTO * escala }}>
+                <div className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, height: ALTO, transform: `scale(${escala})` }}>
+                  <FormularioListo />
+                  {columna}
+                </div>
+              </div>
+            </div>
+          )}
+          {/* Pájaro que cruza la sección (en el celular no se monta) */}
+          {!movil && (
+            <div aria-hidden="true" className="absolute z-2 h-[65.56px] w-[56px] bg-no-repeat"
+              style={{ backgroundImage: `url(${img.pajaros.azul})`, backgroundSize: '400% 100%', animation: 'vFlap .5s steps(4, jump-none) infinite, vFly1 26s linear 1.5s infinite backwards' }} />
+          )}
         </>
       ) : (
         <h2 id="confirmar-titulo" className="sr-only">Confirma tu asistencia</h2>

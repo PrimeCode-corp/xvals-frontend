@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import { img } from '../hero/assets'
 import { BotonConfirmar } from '../hero/BotonConfirmar'
+import { useAnchoMinimo } from '../hero/pantalla'
 import { Ramas } from '../hero/HeroPC'
 import { Destello, Mariposa } from '../hero/Decor'
 import '../hero/hero.css'
@@ -172,23 +173,38 @@ const PROHIBIDOS_ABAJO = 714
  */
 const FIN_LEYENDAS = 548
 const TOPE_BOTON = 66
+/**
+ * Ancho mínimo que debe verse en pantallas angostas: las prendas y sus leyendas (x 190–850).
+ * Los extremos de la guirnalda pueden salirse por los lados; así en el celular el escenario no queda diminuto.
+ */
+const ANCHO_PRENDAS = 660
+/**
+ * Desde este ancho se montan mariposas, pájaros, las ramas de la pared y la raíz del marco.
+ * En el celular quedan fuera de pantalla o solo recargan la animación.
+ */
+const ANCHO_AMPLIO = 768
+/** Ancho del bloque de colores prohibidos (la leyenda más larga). */
+const ANCHO_PROHIBIDOS = 520
 
 /**
- * Escala del escenario para que quepa entre el título y el botón (nunca mayor que el diseño), y cuánto bajar
- * (px del escenario) el bloque de colores prohibidos para que quede centrado entre las leyendas y el botón.
+ * Escala del escenario para que quepa entre el título y el botón (nunca mayor que el diseño), la del bloque
+ * de colores prohibidos (en el celular puede ser mayor: es más angosto que el escenario) y cuánto bajar
+ * (px del escenario) ese bloque para que quede centrado entre las leyendas y el botón.
  */
 function useEscala(ref: RefObject<HTMLElement | null>) {
-  const [medida, setMedida] = useState({ escala: 1, bajar: 0 })
+  const [medida, setMedida] = useState({ escala: 1, escalaProhibidos: 1, bajar: 0 })
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect
-      const escala = Math.min(1, (height - MARGEN_SUP - MARGEN_INF) / ALTO_CONTENIDO, (width - 32) / ANCHO)
+      const porAlto = (height - MARGEN_SUP - MARGEN_INF) / ALTO_CONTENIDO
+      const escala = Math.min(1, porAlto, Math.max((width - 32) / ANCHO, (width - 8) / ANCHO_PRENDAS))
+      const escalaProhibidos = Math.max(escala, Math.min(1, porAlto, (width - 24) / ANCHO_PROHIBIDOS))
       const desde = MARGEN_SUP + FIN_LEYENDAS * escala
       const libre = height - TOPE_BOTON - desde
-      const arriba = desde + (libre - (PROHIBIDOS_ABAJO - PROHIBIDOS_ARRIBA) * escala) / 2
-      setMedida({ escala, bajar: Math.max(0, (arriba - (MARGEN_SUP + PROHIBIDOS_ARRIBA * escala)) / escala) })
+      const arriba = desde + (libre - (PROHIBIDOS_ABAJO - PROHIBIDOS_ARRIBA) * escalaProhibidos) / 2
+      setMedida({ escala, escalaProhibidos, bajar: Math.max(0, (arriba - (MARGEN_SUP + PROHIBIDOS_ARRIBA * escala)) / escala) })
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -211,7 +227,7 @@ function Enjambre({ vuelos, className }: { vuelos: Vuelo[]; className: string })
 }
 
 /** Fondo: luz, arco, raíces, nubes, ramos, mariposas y destellos. */
-function Decoracion({ visto }: { visto: boolean }) {
+function Decoracion({ visto, amplio }: { visto: boolean; amplio: boolean }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Viñeteado: se desvanece arriba y abajo para empatar con el hero y con la sección de confirmación */}
@@ -227,7 +243,7 @@ function Decoracion({ visto }: { visto: boolean }) {
         }} />
       <img loading="lazy" decoding="async" src={img.mono} alt="" className="absolute top-[52px] left-[calc(50%-17px)] h-[36px] w-[34px]" />
       {/* Raíces que trepan desde detrás de los ramos hasta el arco (crecen al entrar en pantalla) */}
-      {visto && (
+      {visto && amplio && (
         <>
           <Ramas lado="izq" borde={426} abajo />
           <Ramas lado="der" borde={426} abajo />
@@ -243,8 +259,13 @@ function Decoracion({ visto }: { visto: boolean }) {
       <div className="absolute right-[1.5%] bottom-[3%] w-[min(16vw,230px)] -rotate-8">
         <img loading="lazy" decoding="async" src={img.decorDer} alt="" className="w-full origin-[80%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 10s ease-in-out infinite' }} />
       </div>
-      <Enjambre vuelos={VUELOS_IZQ} className="top-[12%] left-[2%] h-[54%]" />
-      <Enjambre vuelos={VUELOS_DER} className="top-[10%] left-[calc(50%+425px)] h-[60%]" />
+      {/* Mariposas: en el celular no se montan (menos animaciones) */}
+      {amplio && (
+        <>
+          <Enjambre vuelos={VUELOS_IZQ} className="top-[12%] left-[2%] h-[54%]" />
+          <Enjambre vuelos={VUELOS_DER} className="top-[10%] left-[calc(50%+425px)] h-[60%]" />
+        </>
+      )}
       {DESTELLOS.map(([pos, size, dur, delay], i) => (
         <Destello key={i} symbol="hSpark" style={{ ...pos, width: size, height: size, animation: `hTwinkle ${dur} ease-in-out ${delay} infinite` }} />
       ))}
@@ -479,7 +500,7 @@ function RaizMarco({ escala }: { escala: number }) {
 }
 
 /** Lienzo de 1040px con todo el contenido animado. */
-function Escenario({ escala, bajar }: { escala: number; bajar: number }) {
+function Escenario({ escala, escalaProhibidos, bajar, amplio }: { escala: number; escalaProhibidos: number; bajar: number; amplio: boolean }) {
   const [tendal, setTendal] = useState(false)
   useEffect(() => {
     const t = window.setTimeout(() => setTendal(true), DEMORA_TENDAL * 1000)
@@ -495,15 +516,16 @@ function Escenario({ escala, bajar }: { escala: number; bajar: number }) {
       <p className="absolute inset-x-0 top-[116px] m-0 text-center font-cinzel text-[17px] font-bold tracking-[.42em] text-[#8E2A55]" style={{ animation: 'vFade 1s ease .6s both' }}>{EVENTO.vestimenta.toUpperCase()}</p>
 
       {/* Raíz rosada que une el tendedero con la curva del marco (nace detrás de las rosas) */}
-      <RaizMarco escala={escala} />
+      {/* En el celular el marco queda fuera de pantalla: la raíz no se monta */}
+      {amplio && <RaizMarco escala={escala} />}
       {/* Cuando la raíz termina de crecer aparece el tendedero; sus tiempos cuentan desde ese momento */}
-      {tendal && <Tendal bajar={bajar} />}
+      {tendal && <Tendal bajar={bajar} ampliar={escalaProhibidos / escala} />}
     </div>
   )
 }
 
 /** Tendedero de rosas con todo lo que cuelga de él: prendas, prohibidas con sello, leyendas y telas. */
-function Tendal({ bajar }: { bajar: number }) {
+function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
   return (
     <>
       {/* Guirnalda de rosas de la que cuelgan las prendas */}
@@ -534,8 +556,9 @@ function Tendal({ bajar }: { bajar: number }) {
       <p className={`${LEYENDA} top-[516px] left-[193px] w-[200px]`} style={{ animation: 'vFade .8s ease 2.4s both' }}><Cinta si>Traje</Cinta></p>
       <p className={`${LEYENDA} top-[516px] left-[391px] w-[200px]`} style={{ animation: 'vFade .8s ease 2.6s both' }}><Cinta si>Vestido de gala</Cinta></p>
 
-      {/* Colores prohibidos: centrados verticalmente entre las leyendas y el botón */}
-      <div className="pointer-events-none absolute inset-0" style={{ transform: `translateY(${bajar.toFixed(1)}px)` }}>
+      {/* Colores prohibidos: centrados verticalmente entre las leyendas y el botón (en el celular, más grandes) */}
+      <div className="pointer-events-none absolute inset-0"
+        style={{ transformOrigin: `${ANCHO / 2}px ${PROHIBIDOS_ARRIBA}px`, transform: `translateY(${bajar.toFixed(1)}px) scale(${ampliar.toFixed(3)})` }}>
         <p className="absolute inset-x-0 top-[556px] m-0 text-center font-cinzel text-[12px] font-bold tracking-[.22em] whitespace-nowrap text-[#8E2A55]" style={{ animation: 'vRise .8s ease 3.4s both' }}>
           PROHIBIDO EL ROSADO EN TODAS SUS TONALIDADES
         </p>
@@ -566,7 +589,8 @@ function PajarosVolando() {
 /** Sección "Código de vestimenta": formal, sin rosados, azul marino, beige ni champaña. */
 export function CodigoVestimenta() {
   const [ref, visto] = useVisto<HTMLElement>()
-  const { escala, bajar } = useEscala(ref)
+  const { escala, escalaProhibidos, bajar } = useEscala(ref)
+  const amplio = useAnchoMinimo(ANCHO_AMPLIO)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla)
   const [mostrarBoton, setMostrarBoton] = useState(false)
@@ -578,14 +602,14 @@ export function CodigoVestimenta() {
 
   return (
     <section ref={ref} id="vestimenta" aria-labelledby="vestimenta-titulo"
-      className="relative h-[max(720px,100svh)] overflow-hidden font-cormorant text-[#6B2B45]">
-      <Decoracion visto={visto} />
+      className="relative h-[max(540px,100svh)] overflow-hidden font-cormorant text-[#6B2B45]">
+      <Decoracion visto={visto} amplio={amplio} />
       {/* El contenido se monta al entrar en pantalla, para que sus animaciones arranquen ahí */}
       {visto ? (
         <>
           <Petalos />
-          <Escenario escala={escala} bajar={bajar} />
-          <PajarosVolando />
+          <Escenario escala={escala} escalaProhibidos={escalaProhibidos} bajar={bajar} amplio={amplio} />
+          {amplio && <PajarosVolando />}
         </>
       ) : (
         <h2 id="vestimenta-titulo" className="sr-only">Código de vestimenta</h2>

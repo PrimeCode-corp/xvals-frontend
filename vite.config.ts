@@ -10,6 +10,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     // En desarrollo, `/api/…` se reenvía al backend: el navegador ve un solo origen y no aplica CORS.
     // En producción el backend debe tener el dominio de la invitación en CORS_ALLOWED_ORIGINS.
-    server: api ? { proxy: { '/api': { target: api, changeOrigin: true } } } : undefined,
+    // `host: true` escucha en todas las interfaces: se puede abrir desde el celular en la misma red
+    // (http://<IP-de-la-PC>:5173). El proxy corre en la PC, así que el backend puede seguir en 127.0.0.1.
+    server: {
+      host: true,
+      proxy: api ? { '/api': { target: api, changeOrigin: true } } : undefined,
+    },
+    preview: { host: true },
   }
 })

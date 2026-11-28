@@ -11,6 +11,7 @@ import { LibroCuento } from './LibroCuento';
 import './hero.css';
 import { BotonConfirmar } from './BotonConfirmar';
 import { BotonSonido } from './BotonSonido';
+import { useAnchoMinimo } from './pantalla';
 import { detenerMusica, iniciarMusica } from './musica';
 import { campanitaBoton, detenerPajaros, iniciarPajaros } from './sonidos';
 import { QUINCEANERA } from '../../datos';
@@ -600,10 +601,17 @@ const sombraFloral = 'drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]';
  */
 const INICIO_PAJAROS_MS = 1900;
 
+/**
+ * Ancho con sitio a los lados del arco (600px). Por debajo, la decoración que lo rodea
+ * queda fuera de pantalla o detrás del libro y no se monta.
+ */
+const ANCHO_AMPLIO = 700;
+
 /** Hero de escritorio "Libro de cuento". */
 export function HeroPC({ abierta = false }: { abierta?: boolean }) {
   // El botón aparece poco antes de que termine la animación del libro
   // (al abrirse, la tapa gira y el contenido entra durante ~3 s).
+  const amplio = useAnchoMinimo(ANCHO_AMPLIO);
   const [libroAbierto, setLibroAbierto] = useState(false);
   const [mostrarBoton, setMostrarBoton] = useState(false);
   const handleAbierto = useCallback(() => setLibroAbierto(true), []);
@@ -643,7 +651,7 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
     // Sin fondo propio: el patrón del body (index.css) sigue sin cortes en la sección siguiente.
     // Solo recorta en horizontal: la sombra del libro continúa sobre la sección siguiente
     // en vez de cortarse en recto (la decoración se recorta en su propio contenedor).
-    <div className='relative min-h-screen overflow-x-clip font-cormorant text-tinta'>
+    <div className='relative min-h-svh overflow-x-clip font-cormorant text-tinta'>
       <SimbolosSvg />
       <BotonSonido />
 
@@ -712,7 +720,9 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
       </Esquina>
 
       <main
-        className='relative h-[max(640px,calc(100vh-var(--alto-header)))]'
+        // `svh`, no `vh`: en el celular `100vh` incluye la barra del navegador y el botón
+        // (anclado al fondo) quedaba debajo de ella.
+        className='relative h-[max(540px,calc(100svh-var(--alto-header)))]'
         style={
           {
             containerType: 'size',
@@ -735,6 +745,11 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
                 'linear-gradient(to bottom, #000 calc(100% - 240px), transparent)',
             }}
           />
+          {/*
+            En el celular el libro ocupa casi todo el ancho: el arco, sus ramas y la nube flotante
+            quedan fuera de pantalla o tapados, así que ni se montan (menos imágenes y animaciones).
+          */}
+          {amplio && (<>
           {/* Arco */}
           <div
             className='absolute top-2.5 bottom-[30px] left-[calc(50%-300px)] w-[600px] rounded-t-[300px] rounded-b-[28px] border-[1.5px] border-[rgba(196,98,138,0.55)]'
@@ -744,11 +759,6 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
               background:
                 'radial-gradient(ellipse at 50% 35%, rgba(255, 250, 252, 0.7), rgba(255, 250, 252, 0.15) 70%)',
             }}
-          />
-          <img
-            src={img.mono}
-            alt=''
-            className='absolute -top-1.5 left-[calc(50%-17px)] h-9 w-[34px]'
           />
 
           {/* Ramas pintadas en la pared (detrás de nubes y ramos) */}
@@ -766,6 +776,12 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
               maskImage: NUBE_FLOTANTE_MASK,
               WebkitMaskImage: NUBE_FLOTANTE_MASK,
             }}
+          />
+          </>)}
+          <img
+            src={img.mono}
+            alt=''
+            className='absolute -top-1.5 left-[calc(50%-17px)] h-9 w-[34px]'
           />
           <Esquina desde='inf-izq' delay={0.45}>
             <img
@@ -801,6 +817,8 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
             </div>
           </Esquina>
 
+          {/* Mariposas, pájaros y destellos: a los lados del arco o detrás del libro en el celular */}
+          {amplio && (<>
           <Enjambre
             vuelos={VUELOS_IZQ}
             style={{ left: '2%', top: '12%', height: '54%' }}
@@ -823,6 +841,7 @@ export function HeroPC({ abierta = false }: { abierta?: boolean }) {
               }}
             />
           ))}
+          </>)}
         </div>
 
         {/* Libro colgante: centrado al inicio; sube cuando aparece el botón */}
