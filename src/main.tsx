@@ -3,6 +3,25 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
+/*
+ * Las imágenes aparecen con un fundido al terminar de cargar, en vez de aparecer de golpe a medio
+ * dibujar (CSS en index.css: opacidad 0 hasta tener `data-cargada`). Las que ya están listas al entrar
+ * al documento (en caché) se marcan antes de pintarse, así que salen sin fundido ni parpadeo.
+ * Si una falla queda oculta: mejor que el ícono de imagen rota.
+ */
+const marcar = (img: HTMLImageElement) => {
+  img.dataset.cargada = ''
+}
+document.addEventListener('load', (e) => e.target instanceof HTMLImageElement && marcar(e.target), true)
+new MutationObserver((cambios) => {
+  for (const cambio of cambios)
+    for (const nodo of cambio.addedNodes) {
+      if (!(nodo instanceof Element)) continue
+      const imgs = nodo instanceof HTMLImageElement ? [nodo] : nodo.querySelectorAll('img')
+      for (const img of imgs) if (img.complete && img.naturalWidth) marcar(img)
+    }
+}).observe(document.documentElement, { childList: true, subtree: true })
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

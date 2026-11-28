@@ -22,6 +22,14 @@
       radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 20px 20px / 40px 40px,
       linear-gradient(170deg, #f6bfd0 0%, #f0a7be 50%, #f4b7ca 100%) fixed;
   }
+  /* Fundido al terminar de cargar (main.tsx pone data-cargada). En la capa base: las clases de
+     opacidad o transición de cada imagen siguen mandando. */
+  img {
+    transition: opacity 0.45s ease;
+  }
+  img:not([data-cargada]) {
+    opacity: 0;
+  }
   a {
     color: #8E2A55;
   }

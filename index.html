@@ -9,6 +9,81 @@
     <link rel="preload" href="/src/assets/fuentes/pinyon-script-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/assets/fuentes/cormorant-garamond-italica-latin.woff2" as="font" type="font/woff2" crossorigin />
     <title>Invitación XV · Libro de cuento</title>
+    <style>
+      /*
+       * Pantalla de carga inicial: está en el HTML para verse al instante, antes de que lleguen el CSS y
+       * el JS. React la reemplaza al arrancar y CargandoInvitacion (src/components/ErrorInvitacion.tsx)
+       * la repite con las mismas clases mientras llegan los datos del invitado: no se nota el cambio.
+       * El fondo es el mismo de index.css. Solo se anima con transform/opacity (vea CLAUDE.md).
+       */
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 0 0 / 40px 40px,
+          radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 20px 20px / 40px 40px,
+          linear-gradient(170deg, #f6bfd0 0%, #f0a7be 50%, #f4b7ca 100%) fixed;
+      }
+      .xv-carga {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        font-family: 'Cinzel', serif;
+        color: #7a2146;
+        /* Resplandor blanco detrás del bloque: separa el texto del fondo con dibujo. Estático. */
+        background: radial-gradient(circle at 50% 50%, rgba(255, 246, 249, 0.85) 0, rgba(255, 246, 249, 0.45) 120px, transparent 210px);
+      }
+      /* Flota el <span> y no el <svg>: las animaciones de un SVG no las mueve la tarjeta gráfica. */
+      .xv-carga-latido {
+        width: 68px;
+        height: 51px;
+        animation: xvFlota 1.8s ease-in-out infinite;
+      }
+      .xv-carga svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 6px 8px rgba(122, 33, 70, 0.3));
+      }
+      .xv-carga-texto {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 12px rgba(255, 255, 255, 0.8);
+      }
+      .xv-carga-barra {
+        position: relative;
+        width: 180px;
+        height: 5px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.75);
+        box-shadow: inset 0 1px 2px rgba(122, 33, 70, 0.25), 0 0 0 1px rgba(184, 134, 47, 0.35);
+      }
+      .xv-carga-barra span {
+        position: absolute;
+        inset: 0;
+        width: 45%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #9e2e58, #c74f7a 50%, #c99a45);
+        animation: xvBarre 1.3s ease-in-out infinite;
+      }
+      @keyframes xvFlota {
+        0%, 100% { transform: translateY(0) rotate(-3deg); }
+        50% { transform: translateY(-7px) rotate(3deg); }
+      }
+      @keyframes xvBarre {
+        from { transform: translateX(-110%); }
+        to { transform: translateX(230%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .xv-carga-latido, .xv-carga-barra span { animation: none; }
+      }
+    </style>
     <script>
       // Datos del invitado pedidos mientras baja el JS de la app, no después: src/api.ts
       // (obtenerInvitacion) usa esta respuesta si el código coincide y, si no llegó por la red,
@@ -38,7 +113,23 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="xv-carga" role="status" aria-label="Cargando tu invitación">
+        <span class="xv-carga-latido">
+          <svg viewBox="0 0 64 48" aria-hidden="true">
+            <g fill="#C2577F">
+              <path d="M9 36 L12 14 L22 26 L32 8 L42 26 L52 14 L55 36 Z" />
+              <rect x="8" y="35" width="48" height="8" rx="2.5" />
+              <circle cx="12" cy="12.5" r="3.4" />
+              <circle cx="32" cy="6.5" r="4" />
+              <circle cx="52" cy="12.5" r="3.4" />
+            </g>
+          </svg>
+        </span>
+        <span class="xv-carga-texto">Cargando tu invitación</span>
+        <span class="xv-carga-barra" aria-hidden="true"><span></span></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

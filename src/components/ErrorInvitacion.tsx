@@ -92,11 +92,22 @@ export function ErrorInvitacion({ motivo }: { motivo: Motivo }) {
 
 /** Mientras se consulta la invitación. */
 export function CargandoInvitacion() {
+  // Igual que la pantalla de carga de index.html (mismas clases, estilos allí): el paso de una a otra no se nota.
   return (
-    <main className="flex min-h-svh items-center justify-center" aria-busy="true" aria-label="Abriendo tu invitación">
-      <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" style={{ animation: 'hPulse 1.2s ease-in-out infinite' }}>
-        <path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z" fill="#C2577F" />
-      </svg>
-    </main>
+    <div className="xv-carga" role="status" aria-label="Cargando tu invitación">
+      <span className="xv-carga-latido">
+        <svg viewBox="0 0 64 48" aria-hidden="true">
+          <g fill="#C2577F">
+            <path d="M9 36 L12 14 L22 26 L32 8 L42 26 L52 14 L55 36 Z" />
+            <rect x="8" y="35" width="48" height="8" rx="2.5" />
+            <circle cx="12" cy="12.5" r="3.4" />
+            <circle cx="32" cy="6.5" r="4" />
+            <circle cx="52" cy="12.5" r="3.4" />
+          </g>
+        </svg>
+      </span>
+      <span className="xv-carga-texto">Cargando tu invitación</span>
+      <span className="xv-carga-barra" aria-hidden="true"><span /></span>
+    </div>
   )
 }
