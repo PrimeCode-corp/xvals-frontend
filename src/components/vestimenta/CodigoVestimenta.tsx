@@ -383,6 +383,9 @@ const PETALOS = Array.from({ length: 16 }, (_, i) => ({
   tam: 16 + (i % 4) * 4,
   color: ['#F4A9BF', '#EE8FAE', '#F8C2D1', '#E77A9E'][i % 4],
 }))
+/** En el celular cae solo el 30 % de los pétalos, elegidos a intervalos regulares (siguen repartidos). */
+const N_MOVIL = Math.round(PETALOS.length * 0.3)
+const PETALOS_MOVIL = Array.from({ length: N_MOVIL }, (_, k) => PETALOS[Math.round((k * PETALOS.length) / N_MOVIL)])
 /** Pétalo: forma de gota con la punta hacia abajo, luz arriba y una vena suave. */
 function Petalo({ tam, color }: { tam: number; color: string }) {
   return (
@@ -393,7 +396,7 @@ function Petalo({ tam, color }: { tam: number; color: string }) {
     </svg>
   )
 }
-function Petalos() {
+function Petalos({ pocos }: { pocos: boolean }) {
   const pausa = usePausaFueraDePantalla<HTMLDivElement>()
   return (
     <div ref={pausa} aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -406,7 +409,7 @@ function Petalos() {
           </radialGradient>
         </defs>
       </svg>
-      {PETALOS.map((p, i) => (
+      {(pocos ? PETALOS_MOVIL : PETALOS).map((p, i) => (
         <div key={i} className="absolute top-0" style={{ left: p.left, animation: `vCae ${p.dur}s linear ${p.retraso}s infinite` }}>
           <div className="drop-shadow-[0_3px_3px_rgba(122,46,80,0.18)]" style={{ opacity: 0.9, animation: `vVaiven ${p.vaiven}s ease-in-out ${-i * 0.4}s infinite` }}>
             <Petalo tam={p.tam} color={p.color} />
@@ -683,7 +686,7 @@ export function CodigoVestimenta() {
       {/* El contenido se monta al entrar en pantalla, para que sus animaciones arranquen ahí */}
       {visto ? (
         <>
-          <Petalos />
+          <Petalos pocos={!amplio} />
           <Escenario escala={escala} escalaProhibidos={escalaProhibidos} bajar={bajar} amplio={amplio} />
           {amplio && <PajarosVolando />}
         </>

@@ -171,18 +171,18 @@ function useAltoLienzo(activo: boolean) {
 }
 
 /** Sonidos de la entrada (s desde que la sección entra en pantalla). */
-function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
+function useSonidos(visto: boolean, enPantalla: RefObject<boolean>, movil: boolean) {
   useEffect(() => {
     if (!visto) return
     const timers: number[] = []
     const en = (s: number, f: () => void) =>
       timers.push(window.setTimeout(() => { if (enPantalla.current) f() }, s * 1000))
     en(0.3, () => polvoDeHada({ dur: 0.9, panDesde: -0.6, panHasta: -0.1 })) // título del formulario
-    en(1.25, () => rosasVuelan({ pan: 0.4 })) // las rosas descubren el regalo
+    if (!movil) en(1.25, () => rosasVuelan({ pan: 0.4 })) // las rosas descubren el regalo (no en el celular)
     en(1.2, () => desenrollar({ dur: 1.3, pan: 0.4 })) // pergamino de "Te esperamos"
     en(2.2, () => carruaje({ dur: 1.7, pan: 0.45 })) // llega el carruaje
     return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [visto, enPantalla])
+  }, [visto, enPantalla, movil])
 }
 
 /** Mariposas a cada lado de la sección: las primeras de VUELOS_IZQ/DER. */
@@ -986,12 +986,16 @@ function FormularioListo() {
 }
 
 /** Marco de "Tu regalo": cubierto de rosas que salen volando para descubrir el QR de Yape. */
-function Regalo() {
+/**
+ * Tarjeta del regalo. En la computadora la cubren rosas que salen volando; en el celular no: la tarjeta
+ * entra con su transición y el contenido aparece enseguida (menos animación pesada en pantallas chicas).
+ */
+function Regalo({ movil }: { movil: boolean }) {
   const [verQr, setVerQr] = useState(false)
   return (
     <section aria-label="Regalo" className="relative h-[368px] w-[540px] origin-[50%_60%]" style={{ animation: 'fFrameIn .9s cubic-bezier(.2,.9,.3,1.15) .25s both' }}>
       <div aria-hidden="true" className="absolute top-[21.5%] right-[10.5%] bottom-[19.5%] left-[13%] rounded-[10px] bg-[#FBF6E9] shadow-[0_14px_26px_rgba(110,40,70,0.18)]" />
-      <div className="absolute top-[114px] left-[116px] flex w-[346px] items-center justify-center gap-[30px]" style={{ animation: 'fIn .6s ease 1.6s both' }}>
+      <div className="absolute top-[114px] left-[116px] flex w-[346px] items-center justify-center gap-[30px]" style={{ animation: `fIn .6s ease ${movil ? '.7s' : '1.6s'} both` }}>
         <div className="flex-none">
           <div className="font-pinyon text-[36px] leading-none text-[#8E2A55]">Tu regalo</div>
           <div className="mt-1 font-cinzel text-[10px] font-bold tracking-[.18em] text-[#8E2A55]">{EVENTO.regaloObligatorio ? 'ES OBLIGATORIO' : 'ES OPCIONAL'}</div>
@@ -1011,8 +1015,8 @@ function Regalo() {
         </button>
         {verQr && <ModalQrYape onCerrar={() => setVerQr(false)} />}
       </div>
-      {/* Cubierta de rosas */}
-      <div aria-hidden="true" className="pointer-events-none absolute top-[20.5%] right-[9.5%] bottom-[18.5%] left-[12%] z-2 overflow-hidden rounded-xl">
+      {/* Cubierta de rosas (solo en la computadora) */}
+      {!movil && <div aria-hidden="true" className="pointer-events-none absolute top-[20.5%] right-[9.5%] bottom-[18.5%] left-[12%] z-2 overflow-hidden rounded-xl">
         <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse, #F3A9BF, #E98FAA)', animation: 'fIn .6s ease 1.5s reverse both' }} />
         {ROSAS.map(([r, dx, dy, sp, espejo, left, top, w, h, tono, sat, brillo, retraso], i) => (
           <img loading="lazy" decoding="async" key={i} src={conf.rosa} alt="" className="absolute max-w-none"
@@ -1025,7 +1029,7 @@ function Regalo() {
               animation: `fRoseOut 1s cubic-bezier(.4,0,.6,1) ${retraso}s forwards`,
             } as CSSProperties} />
         ))}
-      </div>
+      </div>}
       <img loading="lazy" decoding="async" src={conf.marcoRegalo} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-3 size-full drop-shadow-[0_10px_14px_rgba(110,40,70,0.22)]" />
     </section>
   )
@@ -1082,11 +1086,11 @@ export function ConfirmarAsistencia() {
   const { escala, movil } = useEscala(ref)
   const [refLienzo, altoLienzo] = useAltoLienzo(visto && movil)
   const enPantalla = useEnPantalla(ref)
-  useSonidos(visto, enPantalla)
+  useSonidos(visto, enPantalla, movil)
 
   const columna = (
     <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP }}>
-      <Regalo />
+      <Regalo movil={movil} />
       <Evento />
     </div>
   )
