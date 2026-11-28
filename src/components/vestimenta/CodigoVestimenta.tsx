@@ -64,19 +64,24 @@ const PROHIBIDAS = [
   { src: vest.noVestidoRosado, etiqueta: 'Vestidos rosados', left: 678.63, w: 123.28, h: 315.84, retraso: 12.6 },
 ]
 
-/** Telas con alfiler: [imagen, nombre, x, alto, inclinación, retraso]. */
-type Tela = [string, string, number, number, number, number]
+/**
+ * Color de una muestra de tela, tomado de las ilustraciones que reemplaza: tono medio, sombra de los
+ * pliegues y brillo del satén. `lentejuelas` agrega la trama de la tela de champaña.
+ */
+type ColorTela = { medio: string; sombra: string; brillo: string; lentejuelas?: boolean }
+/** Telas con alfiler (dibujadas con CSS): [color, nombre, x, alto, inclinación, retraso]. */
+type Tela = [ColorTela, string, number, number, number, number]
 const TELAS_ROSA: Tela[] = [
-  [vest.telasRosa[0], 'Rosa palo', 378, 52, -6, 3.6],
-  [vest.telasRosa[1], 'Rosado', 438, 52, 4, 3.78],
-  [vest.telasRosa[2], 'Rosa viejo', 498, 52, -3, 3.96],
-  [vest.telasRosa[3], 'Fucsia', 558, 52, 5, 4.14],
-  [vest.telasRosa[4], 'Magenta', 618, 52, -4, 4.32],
+  [{ medio: '#fba6b7', sombra: '#f26985', brillo: '#fde3e6' }, 'Rosa palo', 378, 52, -6, 3.6],
+  [{ medio: '#f57391', sombra: '#cc3a59', brillo: '#fdc7d0' }, 'Rosado', 438, 52, 4, 3.78],
+  [{ medio: '#d74063', sombra: '#a81c3a', brillo: '#ff9db8' }, 'Rosa viejo', 498, 52, -3, 3.96],
+  [{ medio: '#f12b75', sombra: '#c4033a', brillo: '#f8a6d0' }, 'Fucsia', 558, 52, 5, 4.14],
+  [{ medio: '#ba0a53', sombra: '#6e0024', brillo: '#ef74ae' }, 'Magenta', 618, 52, -4, 4.32],
 ]
 const TELAS_OTRAS: Tela[] = [
-  [vest.telaMarino, 'Azul marino', 438, 52, -4, 4.4],
-  [vest.telaBeige, 'Beige', 498, 50, 3, 4.58],
-  [vest.telaChampana, 'Champaña', 558, 50, -3, 4.76],
+  [{ medio: '#0c2342', sombra: '#010c1d', brillo: '#647ca1' }, 'Azul marino', 438, 52, -4, 4.4],
+  [{ medio: '#e1b591', sombra: '#b8835a', brillo: '#fce6d2' }, 'Beige', 498, 50, 3, 4.58],
+  [{ medio: '#d69874', sombra: '#974828', brillo: '#ffe7cc', lentejuelas: true }, 'Champaña', 558, 50, -3, 4.76],
 ]
 
 const SOMBRA_PRENDA = 'drop-shadow(0 10px 10px rgba(110,40,70,.18))'
@@ -218,7 +223,7 @@ function Enjambre({ vuelos, className }: { vuelos: Vuelo[]; className: string })
       {vuelos.map((v) => (
         <div key={v.path} className="absolute top-0 left-0" style={{ width: v.w, height: v.h, animation: `${v.path} ${v.dur} ease-in-out ${v.delay} infinite` }}>
           <div className="relative size-full perspective-[160px]" style={{ animation: 'hTilt 3.2s ease-in-out infinite alternate' }}>
-            <Mariposa src={v.src} flap={v.flap} />
+            <Mariposa src={img.mariposa} flap={v.flap} />
           </div>
         </div>
       ))}
@@ -375,13 +380,53 @@ function Petalos() {
   )
 }
 
+/** Trama de lentejuelas en zigzag horizontal (la tela de champaña): cuatro triángulos por celda de 8×6. */
+const ZIGZAG = 'rgba(255,236,212,0.55) 25%, transparent 25%'
+const LENTEJUELAS = [
+  `linear-gradient(135deg, ${ZIGZAG}) -4px 0 / 8px 6px`,
+  `linear-gradient(225deg, ${ZIGZAG}) -4px 0 / 8px 6px`,
+  `linear-gradient(315deg, ${ZIGZAG}) 0 0 / 8px 6px`,
+  `linear-gradient(45deg, ${ZIGZAG}) 0 0 / 8px 6px`,
+]
+
+/**
+ * Muestra de tela de satén prendida con un alfiler dorado, solo con CSS: pliegues en diagonal con
+ * su brillo, la tela fruncida hacia el alfiler y un borde deshilachado apenas marcado.
+ */
+function MuestraTela({ c }: { c: ColorTela }) {
+  const fondo = [
+    `radial-gradient(90% 55% at 28% 22%, ${c.brillo}b3, transparent 65%)`,
+    // Dos pliegues curvos: la sombra de uno y el brillo del otro.
+    `radial-gradient(150% 80% at -10% 115%, transparent 52%, ${c.sombra}73 60%, transparent 68%)`,
+    `radial-gradient(120% 70% at 110% -10%, transparent 50%, ${c.brillo}8c 57%, transparent 64%)`,
+    ...(c.lentejuelas ? LENTEJUELAS : []),
+    `linear-gradient(128deg, ${c.sombra} 0%, ${c.medio} 22%, ${c.brillo} 38%, ${c.medio} 52%, ${c.sombra} 70%, ${c.medio} 86%, ${c.brillo} 100%)`,
+  ].join(', ')
+  return (
+    <>
+      <span className="absolute inset-x-0 top-[5px] bottom-0"
+        style={{
+          background: fondo,
+          clipPath: 'polygon(3% 9%, 26% 3%, 50% 0, 74% 3%, 97% 9%, 100% 52%, 97% 97%, 50% 100%, 3% 97%, 0 52%)',
+          boxShadow: `inset 0 0 0 1px ${c.sombra}40, inset 0 -3px 4px ${c.sombra}55`,
+        }} />
+      {/* Alfiler: cabeza de perla dorada y la punta que entra en la tela */}
+      <span className="absolute top-[3px] left-[calc(50%-0.5px)] h-[7px] w-px bg-[#9a7a3c]" />
+      <span className="absolute top-0 left-[calc(50%-3.5px)] size-[7px] rounded-full shadow-[0_1px_1.5px_rgba(80,40,10,0.4)]"
+        style={{ background: 'radial-gradient(circle at 35% 30%, #fff8df, #e7bd62 48%, #9a6a1c)' }} />
+    </>
+  )
+}
+
 /** Al pasar el cursor, la tela se sacude desde su alfiler y tintinea. */
 function FilaTelas({ telas }: { telas: Tela[] }) {
-  return telas.map(([src, nombre, left, h, r, retraso], i) => (
-    <img loading="lazy" decoding="async" key={i} src={src} alt={nombre} title={nombre}
+  return telas.map(([color, nombre, left, h, r, retraso], i) => (
+    <span key={i} role="img" aria-label={nombre} title={nombre}
       onPointerEnter={(e) => { if (sacudir(e.currentTarget, [r, r + 12, r - 9, r + 5, r - 2, r], 750)) alfiler({ pan: (left - 520) / 600 }) }}
       className="pointer-events-auto absolute w-[44px] origin-top opacity-0 drop-shadow-[0_4px_5px_rgba(110,40,70,0.2)]"
-      style={{ '--r': `${r}deg`, left, top: telas === TELAS_ROSA ? 576 : 662, height: h, animation: `vPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) ${retraso}s both` } as CSSProperties} />
+      style={{ '--r': `${r}deg`, left, top: telas === TELAS_ROSA ? 576 : 662, height: h, animation: `vPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) ${retraso}s both` } as CSSProperties}>
+      <MuestraTela c={color} />
+    </span>
   ))
 }
 

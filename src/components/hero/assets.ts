@@ -45,7 +45,8 @@ export const img = {
   tiara: f('tiara'),
   marcoNombre: f('marco-nombre'),
   marcoPagina: f('marco-pagina'),
-  mariposas: [m('mariposa-1'), f('mariposa-2'), m('mariposa-3'), f('mariposa-4'), f('mariposa-5')],
+  /** La única mariposa: todas las que vuelan en la invitación usan esta imagen. */
+  mariposa: f('mariposa-1'),
   hadaA: [f('hada-a-1'), f('hada-a-2'), f('hada-a-3')],
   hadaB: [f('hada-b-1'), f('hada-b-2'), f('hada-b-3')],
   flores: {
@@ -76,9 +77,9 @@ export function precargarImagenesHero(alAvanzar?: AvancePrecarga): { promesa: Pr
       else if (v && typeof v === 'object') Object.values(v).forEach(juntar)
     }
     juntar(img)
-    // En el celular no se montan los pájaros ni el enjambre de mariposas de los lados (vea HeroPC):
-    // no se descargan. Las mariposas 1 y 3 sí, porque vuelan sobre el libro.
-    if (ES_MOVIL) for (const u of [img.pajaros.azul, img.pajaros.rosado, img.mariposas[1], img.mariposas[3], img.mariposas[4]]) urls.delete(u)
+    // En el celular no se montan los pájaros ni las mariposas (solo vuelan a los lados del arco, vea
+    // HeroPC): no se descargan.
+    if (ES_MOVIL) for (const u of [img.pajaros.azul, img.pajaros.rosado, img.mariposa]) urls.delete(u)
 
     let resolver = () => {}
     const p = (precarga = { promesa: new Promise<void>((r) => (resolver = r)), hechas: 0, total: urls.size, avisos: new Set() })

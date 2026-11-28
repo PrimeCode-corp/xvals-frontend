@@ -191,7 +191,7 @@ function Enjambre({ vuelos, style }: { vuelos: Vuelo[]; style: CSSProperties }) 
       {vuelos.map((v) => (
         <div key={v.path} className="absolute top-0 left-0" style={{ width: v.w, height: v.h, animation: `${v.path} ${v.dur} ease-in-out ${v.delay} infinite` }}>
           <div className="relative size-full perspective-[160px]" style={{ animation: 'hTilt 3.2s ease-in-out infinite alternate' }}>
-            <Mariposa src={v.src} flap={v.flap} />
+            <Mariposa src={img.mariposa} flap={v.flap} />
           </div>
         </div>
       ))}

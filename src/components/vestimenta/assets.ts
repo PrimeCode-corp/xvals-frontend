@@ -8,7 +8,7 @@ const f = imagenes(
   ),
 )
 
-/** Imágenes del diseño "Código de vestimenta" (prendas en gancho, sello y muestras de tela con alfiler). */
+/** Imágenes del diseño "Código de vestimenta" (prendas en gancho y sello). Las telas se dibujan con CSS. */
 export const vest = {
   traje: f('traje'),
   vestidoBlanco: f('vestido-blanco'),
@@ -18,8 +18,4 @@ export const vest = {
   noVestidoRosado: f('no-vestido-rosado'),
   /** Sello de lacre con una X. */
   selloX: f('sello-x'),
-  telasRosa: [f('tela-rosa-1'), f('tela-rosa-2'), f('tela-rosa-3'), f('tela-rosa-4'), f('tela-rosa-5')],
-  telaMarino: f('tela-marino'),
-  telaBeige: f('tela-beige'),
-  telaChampana: f('tela-champana'),
 }

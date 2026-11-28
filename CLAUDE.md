@@ -48,7 +48,7 @@ Sections share helpers across folders (e.g. `confirmar` imports `useEnPantalla`,
 
 **Confirmation flow** (`components/confirmar/`): `ConfirmarAsistencia` (form + gift + event info) → `ConfirmarEnvio` (choose channel, OTP, review data, submit) plus modals for privacy policy, location/route, Yape QR, and guardian (`Tutor`, for minors below `EDAD_AUTORIZA`). If the guest already responded, an "Asistencia confirmada" view replaces the form.
 
-**Audio** (`components/hero/sonidos.ts`, `musica.ts`): all sound effects are synthesized with Web Audio (no files); background music is `src/assets/audio/musica-fondo.mp3` (already trimmed to 2 min, from second 23 to 2:23 of the original song, with a fade-out, re-encoded at 96 kbps), looping whole. Everything is silent until `iniciarAudio()` is called from a user gesture, and goes through a master bus that the mute button (`BotonSonido`) controls.
+**Audio** (`components/hero/sonidos.ts`, `musica.ts`): all sound effects are synthesized with Web Audio (no files); background music is `src/assets/audio/musica-fondo.mp3`, a ~12 s seamless loop taken from the client's clip. It's laid out as [0.5 s margin][loop][0.5 s margin], and `musica.ts` repeats only the middle section via `loopStart`/`loopEnd` (`MARGEN`, `BUCLE`), which keeps the seam exact despite MP3 encoder delay. If the file changes, update those constants. Everything is silent until `iniciarAudio()` is called from a user gesture, and goes through a master bus that the mute button (`BotonSonido`) controls.
 
 `LibroCuento` lazily imports `html-to-image` to let guests download the invitation as a PNG.
 

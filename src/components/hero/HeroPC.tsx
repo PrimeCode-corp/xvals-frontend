@@ -16,8 +16,6 @@ import { detenerMusica, iniciarMusica } from './musica';
 import { campanitaBoton, detenerPajaros, iniciarPajaros } from './sonidos';
 import { QUINCEANERA } from '../../datos';
 
-const [m1, m2, m3, m4, m5] = img.mariposas;
-
 type Vuelo = {
   w: number;
   h: number;
@@ -25,10 +23,9 @@ type Vuelo = {
   dur: string;
   delay: string;
   flap: string;
-  src: string;
 };
 
-/** Mariposas que revolotean a cada lado del arco. */
+/** Mariposas que revolotean a cada lado del arco: dos por lado como máximo. */
 const VUELOS_IZQ: Vuelo[] = [
   {
     w: 42,
@@ -37,7 +34,6 @@ const VUELOS_IZQ: Vuelo[] = [
     dur: '14s',
     delay: '0s',
     flap: '0.42s',
-    src: m1,
   },
   {
     w: 34,
@@ -46,25 +42,6 @@ const VUELOS_IZQ: Vuelo[] = [
     dur: '19s',
     delay: '-6s',
     flap: '0.5s',
-    src: m2,
-  },
-  {
-    w: 38,
-    h: 25,
-    path: 'hFlyL2',
-    dur: '16s',
-    delay: '-3s',
-    flap: '0.38s',
-    src: m3,
-  },
-  {
-    w: 30,
-    h: 20,
-    path: 'hFlyL3',
-    dur: '22s',
-    delay: '-11s',
-    flap: '0.46s',
-    src: m4,
   },
 ];
 const VUELOS_DER: Vuelo[] = [
@@ -75,7 +52,6 @@ const VUELOS_DER: Vuelo[] = [
     dur: '14s',
     delay: '0s',
     flap: '0.42s',
-    src: m3,
   },
   {
     w: 34,
@@ -84,25 +60,6 @@ const VUELOS_DER: Vuelo[] = [
     dur: '19s',
     delay: '-6s',
     flap: '0.5s',
-    src: m4,
-  },
-  {
-    w: 38,
-    h: 25,
-    path: 'hFlyR2',
-    dur: '16s',
-    delay: '-3s',
-    flap: '0.38s',
-    src: m5,
-  },
-  {
-    w: 30,
-    h: 20,
-    path: 'hFlyR3',
-    dur: '22s',
-    delay: '-11s',
-    flap: '0.46s',
-    src: m1,
   },
 ];
 
@@ -266,7 +223,7 @@ function Enjambre({
           }}
         >
           <div className='relative size-full perspective-[160px] animate-[hTilt_3.2s_ease-in-out_infinite_alternate]'>
-            <Mariposa src={v.src} flap={v.flap} />
+            <Mariposa src={img.mariposa} flap={v.flap} />
           </div>
         </div>
       ))}

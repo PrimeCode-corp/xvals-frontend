@@ -1,26 +1,39 @@
 /**
- * Música de fondo: la canción de src/assets/audio/musica-fondo.mp3, en bucle. El archivo ya viene
- * recortado (del segundo 23 al 2:23 del original, con fundido de salida) y a 96 kbps, para que pese
- * menos. Va al bus maestro, así respeta el botón de silencio y la pausa al ocultar la pestaña, pero
- * sin la reverb de los efectos.
+ * Música de fondo: src/assets/audio/musica-fondo.mp3, un bucle de ~12 s sacado del clip que eligió la
+ * clienta (del segundo 2.79 al 14.82, con el último segundo fundido sobre el inicio para que el empalme
+ * no se note). Va al bus maestro, así respeta el botón de silencio y la pausa al ocultar la pestaña,
+ * pero sin la reverb de los efectos.
+ *
+ * El archivo es [MARGEN s del final del bucle] + [bucle] + [MARGEN s del inicio del bucle], y se
+ * repite solo el tramo del medio (loopStart/loopEnd). Así el empalme es exacto en cualquier navegador:
+ * el MP3 trae unas milésimas de silencio al principio y relleno al final que no todos recortan al
+ * decodificar, y ese desfase corre igual ambos extremos del tramo, cuyo sonido es el mismo.
  */
 import cancion from '../../assets/audio/musica-fondo.mp3';
 import { audioMaestro } from './sonidos';
 
-const VOLUMEN_MUSICA = 0.4;
+/** Segundos de margen a cada lado del bucle en el archivo. */
+const MARGEN = 0.5;
+/** Duración exacta del bucle: 530 846 muestras a 44.1 kHz. */
+const BUCLE = 530846 / 44100;
+const VOLUMEN_MUSICA = 1;
 const FUNDIDO_ENTRADA = 0; // s
 /** Del llamado a `iniciarMusica()` al primer sonido. */
 export const ADELANTO_MUSICA = 0; // s
 
-// El archivo (≈1,4 MB) se descarga solo cuando la invitación es válida (vea App), con prioridad
+// El archivo (≈150 KB) se descarga solo cuando la invitación es válida (vea App), con prioridad
 // baja para no quitarle ancho de banda a las imágenes; se decodifica cuando ya existe el contexto de audio.
 let archivo: Promise<ArrayBuffer> | null = null;
 /** Empieza a descargar la canción (una sola vez). */
 export const precargarMusica = () =>
-  (archivo ??= fetch(cancion, { priority: 'low' }).then((r) => r.arrayBuffer()));
+  (archivo ??= fetch(cancion, { priority: 'low' }).then((r) =>
+    r.arrayBuffer(),
+  ));
 let decodificada: Promise<AudioBuffer> | null = null;
 const buffer = (c: AudioContext) =>
-  (decodificada ??= precargarMusica().then((a) => c.decodeAudioData(a.slice(0))));
+  (decodificada ??= precargarMusica().then((a) =>
+    c.decodeAudioData(a.slice(0)),
+  ));
 
 let corrida: {
   bus: GainNode;
@@ -49,6 +62,8 @@ export function iniciarMusica() {
       const f = c.createBufferSource();
       f.buffer = b;
       f.loop = true;
+      f.loopStart = MARGEN;
+      f.loopEnd = MARGEN + BUCLE;
       f.connect(bus);
       const t = c.currentTime + ADELANTO_MUSICA;
       bus.gain.setValueAtTime(0.0001, t);
@@ -56,7 +71,7 @@ export function iniciarMusica() {
         VOLUMEN_MUSICA,
         t + FUNDIDO_ENTRADA,
       );
-      f.start(t);
+      f.start(t, MARGEN);
       actual.fuente = f;
     })
     .catch((e) => console.warn('No se pudo cargar la música de fondo', e));

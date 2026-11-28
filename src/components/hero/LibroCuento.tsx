@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { img } from './assets'
-import { Destello, EsquinaFlores, Flores, Mariposa } from './Decor'
+import { Destello, EsquinaFlores, Flores } from './Decor'
 import { Hadas } from './Hadas'
 import { abrirLibro, ardillaContenta, ardillaCuriosa, ardillaRoce, ardillaSusto, candado, centelleo, polvoDeHada, rafaga } from './sonidos'
 import { EVENTO, FAMILIA, QUINCEANERA } from '../../datos'
@@ -338,13 +338,6 @@ function Tapa({ unlocked }: { unlocked: boolean }) {
         <div className="size-full origin-[80%_80%] animate-[xvSway_10s_ease-in-out_0.6s_infinite]">
           <img src={img.decorDer} alt="" className="size-full object-contain drop-shadow-[0_0.5cqh_0.7cqh_rgba(122,46,80,0.35)]" />
         </div>
-      </div>
-
-      <div aria-hidden="true" className="absolute top-[61cqh] left-[74%] h-[2.9cqh] w-[4.4cqh] perspective-[12cqh] animate-[xvDrift_6s_ease-in-out_0s_infinite]" style={{ transform: 'rotate(14deg)' }}>
-        <Mariposa src={img.mariposas[0]} flap="0.5s" />
-      </div>
-      <div aria-hidden="true" className="absolute top-[15cqh] left-[24%] h-[2.24cqh] w-[3.4cqh] perspective-[12cqh] animate-[xvDrift_6s_ease-in-out_1s_infinite]" style={{ transform: 'rotate(-12deg)' }}>
-        <Mariposa src={img.mariposas[2]} flap="0.44s" />
       </div>
 
       {/* Reflejo que barre la tapa */}
