@@ -141,6 +141,14 @@ const ROSAS: Rosa[] = [
  */
 const ANCHO_MOVIL = 460
 const ESCALA_REGALO_MOVIL = ANCHO_MOVIL / 540
+/** Celular: margen sobre el formulario (bajo el medallón del arco, que allí sube) y separación del regalo. */
+const ARRIBA_MOVIL = 62
+const SEPARACION_MOVIL = 8
+/**
+ * Alto (sin escalar) del formulario abierto con edad y apellido materno + separación + regalo. Si no cabe
+ * en la pantalla, el lienzo se achica para que formulario y regalo se vean juntos sin desplazarse.
+ */
+const ALTO_MOVIL = 694 + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
 const cajaDelLibro = (ancho: number, alto: number) => ({
   ancho: Math.min(((alto - 96) * 9) / 16, ancho - 32, 472.5),
   alto: Math.min(alto - 96, ((ancho - 32) * 16) / 9, 840),
@@ -157,10 +165,12 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
     if (!el) return
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect
-      // En el celular la sección crece con el contenido: solo manda el ancho.
-      const caja = cajaDelLibro(width, document.documentElement.clientHeight)
+      // En el celular manda el ancho del libro, salvo que formulario y regalo no quepan juntos en la pantalla.
+      // clientHeight es la pantalla con la barra del navegador visible: no cambia al desplazarse.
+      const altoPantalla = document.documentElement.clientHeight
+      const caja = cajaDelLibro(width, altoPantalla)
       setMedida(width < LIMITE_MOVIL
-        ? { escala: caja.ancho / ANCHO_MOVIL, movil: true }
+        ? { escala: Math.min(caja.ancho / ANCHO_MOVIL, (altoPantalla - ARRIBA_MOVIL - 10) / ALTO_MOVIL), movil: true }
         : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false })
     })
     ro.observe(el)
@@ -228,12 +238,12 @@ function Decoracion({ movil }: { movil: boolean }) {
           background: 'radial-gradient(ellipse 70% 85% at 50% 48%, rgba(255, 246, 249, 0.75) 0%, rgba(255, 246, 249, 0.2) 45%, rgba(200, 90, 135, 0.22) 100%)',
           maskImage: 'linear-gradient(to top, #000 calc(100% - 240px), transparent)',
         }} />
-      <div className="absolute top-[70px] bottom-[40px] left-[calc(50%-480px)] w-[960px] rounded-[480px_480px_28px_28px] border-[1.5px] border-[rgba(196,98,138,0.55)]"
+      <div className={`absolute ${movil ? 'top-[34px]' : 'top-[70px]'} bottom-[40px] left-[calc(50%-480px)] w-[960px] rounded-[480px_480px_28px_28px] border-[1.5px] border-[rgba(196,98,138,0.55)]`}
         style={{
           boxShadow: 'inset 0 0 0 10px rgba(255, 255, 255, 0.22), inset 0 0 0 11.5px rgba(196, 98, 138, 0.35)',
           background: 'radial-gradient(ellipse at 50% 35%, rgba(255, 250, 252, 0.7), rgba(255, 250, 252, 0.15) 70%)',
         }} />
-      <img loading="lazy" decoding="async" src={img.mono} alt="" className="absolute top-[62px] left-[calc(50%-17px)] h-[36px] w-[34px]" />
+      <img loading="lazy" decoding="async" src={img.mono} alt="" className={`absolute ${movil ? 'top-[26px]' : 'top-[62px]'} left-[calc(50%-17px)] h-[36px] w-[34px]`} />
       <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -bottom-[3%] -left-[4%] w-[min(25vw,360px)] opacity-95" />
       <div className="absolute bottom-[2%] left-[1.5%] w-[min(16vw,230px)] rotate-8">
         <img loading="lazy" decoding="async" src={img.decorIzq} alt="" className="w-full origin-[20%_80%] drop-shadow-[0_12px_16px_rgba(122,46,80,0.22)]" style={{ animation: 'hSway 11s ease-in-out infinite' }} />
@@ -1118,9 +1128,9 @@ export function ConfirmarAsistencia() {
         <>
           {movil ? (
             // Celular: formulario y regalo apilados (vea ANCHO_MOVIL); la sección crece con el contenido.
-            <div className="relative z-3 flex justify-center pt-[96px] pb-[72px]">
+            <div className="relative z-3 flex justify-center pb-[72px]" style={{ paddingTop: ARRIBA_MOVIL }}>
               <div style={{ width: ANCHO_MOVIL * escala, height: altoLienzo * escala }}>
-                <div ref={refLienzo} className="xf-movil flex origin-top-left flex-col items-center gap-4" style={{ width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
+                <div ref={refLienzo} className="xf-movil flex origin-top-left flex-col items-center" style={{ gap: SEPARACION_MOVIL, width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
                   <FormularioListo />
                   <div style={{ width: ANCHO_MOVIL, height: 368 * ESCALA_REGALO_MOVIL }}>
                     <div className="origin-top-left" style={{ width: 540, transform: `scale(${ESCALA_REGALO_MOVIL})` }}>

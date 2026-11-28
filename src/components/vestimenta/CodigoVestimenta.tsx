@@ -5,7 +5,7 @@ import { useAnchoMinimo } from '../hero/pantalla'
 import { Ramas } from '../hero/HeroPC'
 import { Destello, Mariposa } from '../hero/Decor'
 import '../hero/hero.css'
-import { alfiler, campanitaBoton, centelleo, cinta, crecerRaiz, desplegarTendal, golpeSello, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
+import { alfiler, campanitaBoton, centelleo, crecerRaiz, desplegarTendal, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
 import { vest } from './assets'
 import './vestimenta.css'
 import { useEnPantalla, usePausaFueraDePantalla, useVisto, type Vuelo } from './animacion'
@@ -23,13 +23,6 @@ const ANCHO = 1040
 const ALTO_CONTENIDO = 720
 const MARGEN_SUP = 84
 const MARGEN_INF = 92
-
-/** Prendas prohibidas: la primera entra a los 3s y cada 3.2s pasa otra (4 prendas: ciclo de 12.8s). */
-const INICIO_NO = 3
-const PASO_NO = 3.2
-/** Dentro de su paso: queda en el gancho a los 0.88s y recibe el sello a los 1.536s. */
-const CUELGA_NO = 0.88
-const PRIMER_SELLO = INICIO_NO + 1.536
 
 /** La raíz enroscada en el marco crece primero (de abajo hacia arriba, hasta donde estarán las rosas). */
 const INICIO_RAIZ = 0.5
@@ -55,83 +48,41 @@ const DESTELLOS: [CSSProperties, number, string, string][] = [
   [{ right: '18%', top: '6%' }, 10, '2.5s', '0.6s'],
 ]
 
-/** Prendas prohibidas que pasan por el tercer gancho, cada 3.2s, en un ciclo de 12.8s. */
-const CICLO_NO = 12.8
-const PROHIBIDAS = [
-  { src: vest.noTrajeBeige, etiqueta: 'Trajes beige', left: 685.19, w: 98.37, h: 304.96, retraso: 3 },
-  { src: vest.noChampana, etiqueta: 'Champaña', left: 675.93, w: 104.92, h: 314.24, retraso: 6.2 },
-  { src: vest.noTrajeMarino, etiqueta: 'Trajes azul marino', left: 688.56, w: 93.3, h: 306, retraso: 9.4 },
-  { src: vest.noVestidoRosado, etiqueta: 'Vestidos rosados', left: 678.63, w: 123.28, h: 315.84, retraso: 12.6 },
-]
-
 /**
- * Color de una muestra de tela, tomado de las ilustraciones que reemplaza: tono medio, sombra de los
- * pliegues y brillo del satén. `lentejuelas` agrega la trama de la tela de champaña.
+ * Color de una muestra, tomado de las ilustraciones de las prendas: tono medio, sombra y brillo del satén.
+ * `lentejuelas` agrega la trama de la tela de champaña.
  */
 type ColorTela = { medio: string; sombra: string; brillo: string; lentejuelas?: boolean }
-/** Telas con alfiler (dibujadas con CSS): [color, nombre, x, alto, inclinación, retraso]. */
-type Tela = [ColorTela, string, number, number, number, number]
-const TELAS_ROSA: Tela[] = [
-  [{ medio: '#fba6b7', sombra: '#f26985', brillo: '#fde3e6' }, 'Rosa palo', 378, 52, -6, 3.6],
-  [{ medio: '#f57391', sombra: '#cc3a59', brillo: '#fdc7d0' }, 'Rosado', 438, 52, 4, 3.78],
-  [{ medio: '#d74063', sombra: '#a81c3a', brillo: '#ff9db8' }, 'Rosa viejo', 498, 52, -3, 3.96],
-  [{ medio: '#f12b75', sombra: '#c4033a', brillo: '#f8a6d0' }, 'Fucsia', 558, 52, 5, 4.14],
-  [{ medio: '#ba0a53', sombra: '#6e0024', brillo: '#ef74ae' }, 'Magenta', 618, 52, -4, 4.32],
+/** Colores que no se pueden usar: cada grupo es una columna con sus muestras (el rosado, en abanico). */
+type GrupoColor = { nombre: string; detalle?: string; tonos: ColorTela[] }
+const COLORES_NO: GrupoColor[] = [
+  {
+    nombre: 'Rosado', detalle: 'en todos sus tonos', tonos: [
+      { medio: '#fba6b7', sombra: '#f26985', brillo: '#fde3e6' },
+      { medio: '#f57391', sombra: '#cc3a59', brillo: '#fdc7d0' },
+      { medio: '#d74063', sombra: '#a81c3a', brillo: '#ff9db8' },
+      { medio: '#f12b75', sombra: '#c4033a', brillo: '#f8a6d0' },
+      { medio: '#ba0a53', sombra: '#6e0024', brillo: '#ef74ae' },
+    ],
+  },
+  { nombre: 'Azul marino', tonos: [{ medio: '#0c2342', sombra: '#010c1d', brillo: '#647ca1' }] },
+  { nombre: 'Beige', tonos: [{ medio: '#e1b591', sombra: '#b8835a', brillo: '#fce6d2' }] },
+  { nombre: 'Champaña', tonos: [{ medio: '#d69874', sombra: '#974828', brillo: '#ffe7cc', lentejuelas: true }] },
 ]
-const TELAS_OTRAS: Tela[] = [
-  [{ medio: '#0c2342', sombra: '#010c1d', brillo: '#647ca1' }, 'Azul marino', 438, 52, -4, 4.4],
-  [{ medio: '#e1b591', sombra: '#b8835a', brillo: '#fce6d2' }, 'Beige', 498, 50, 3, 4.58],
-  [{ medio: '#d69874', sombra: '#974828', brillo: '#ffe7cc', lentejuelas: true }, 'Champaña', 558, 50, -3, 4.76],
-]
+/** Cuándo aparece cada grupo (s desde que se despliega el tendedero). */
+const RETRASO_COLORES = COLORES_NO.map((_, i) => 3.7 + i * 0.22)
 
 const SOMBRA_PRENDA = 'drop-shadow(0 10px 10px rgba(110,40,70,.18))'
-const LEYENDA = 'absolute m-0 flex justify-center'
-
-/*
- * Leyenda en cinta de tela: cuerpo color crema con costura punteada dorada y puntas en cola de golondrina
- * dobladas por detrás. El check / la equis van "a mano", como trazos de tinta.
- */
-const CINTA = {
-  si: { fondo: 'linear-gradient(#FFFDF9, #F6EADF)', borde: '#C9A15A', cola: '#E8D3BC', pliegue: '#B99872', tinta: '#2F6B4A' },
-  no: { fondo: 'linear-gradient(#FFF7F9, #F7DDE6)', borde: '#C98AA2', cola: '#EBC1CF', pliegue: '#B06F89', tinta: '#8E2A55' },
-}
-function Cinta({ si, children }: { si: boolean; children: string }) {
-  const c = CINTA[si ? 'si' : 'no']
-  const cola = (lado: 'izq' | 'der') => (
-    <svg viewBox="0 0 18 30" aria-hidden="true" className={`absolute top-[6px] h-[30px] w-[18px] ${lado === 'izq' ? '-left-[13px]' : '-right-[13px] -scale-x-100'}`}>
-      <path d="M18 0 H0 L6 15 L0 30 H18 Z" fill={c.cola} stroke={c.borde} strokeWidth="0.8" />
-      {/* pliegue: la parte de la cinta que se dobla hacia atrás */}
-      <path d="M12 24 H18 V30 Z" fill={c.pliegue} opacity="0.8" />
-    </svg>
-  )
-  return (
-    <span className="relative inline-flex">
-      {cola('izq')}
-      {cola('der')}
-      <span className="relative flex h-[30px] items-center gap-[6px] px-[14px] shadow-[0_2px_4px_rgba(110,40,70,0.16)]"
-        style={{ background: c.fondo, borderTop: `1px solid ${c.borde}`, borderBottom: `1px solid ${c.borde}` }}>
-        {/* costura */}
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-[3px] inset-y-[3px] border-y border-dashed" style={{ borderColor: `${c.borde}AA` }} />
-        <svg viewBox="0 0 20 18" aria-hidden="true" className="h-[15px] w-[17px] shrink-0">
-          <path d={si ? 'M2.5 9.5 C4.5 10.5 6.2 12.6 7.4 15 C9.6 9.6 13 5.2 17.8 2.4' : 'M4 3.5 C8 7.5 11.5 11 16 15 M15.5 3 C11.5 7 8 11 3.8 15.2'}
-            fill="none" stroke={c.tinta} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="font-cormorant text-[19px] leading-none font-bold whitespace-nowrap italic" style={{ color: c.tinta }}>{children}</span>
-      </span>
-    </span>
-  )
-}
 
 /**
  * Sonidos sincronizados con las animaciones (s desde que la sección entra en pantalla):
  * entrada del título, la raíz que crece, el tendedero que se despliega, prendas que cuelgan con su destello,
- * cintas de las leyendas, telas prendidas con alfiler, el botón y, en bucle, cada prenda prohibida con su sello.
+ * muestras de colores y el botón.
  */
 function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
   useEffect(() => {
     if (!visto) return
     const timers: number[] = []
-    let bucle: number | undefined
     const a = (s: number, f: () => void) => timers.push(window.setTimeout(f, s * 1000))
     /** Relativo a cuando aparece el tendedero (como las animaciones de `Tendal`). */
     const en = (s: number, f: () => void) => a(DEMORA_TENDAL + s, f)
@@ -142,59 +93,45 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
     // El tendedero se despliega desde las rosas de los extremos (vGrowL: 1.6s desde 0.6s).
     en(0.6, () => desplegarTendal({ dur: 1.4 }))
     // El "tic" del gancho suena 0.3s después del roce: lo alineamos con el 35% de vDrop (1.3s).
-    en(1.4 + 0.455 - 0.3, () => prendaCuelga({ pan: -0.38 }))
-    en(1.7 + 0.455 - 0.3, () => prendaCuelga({ pan: -0.05 }))
-    // Destello de cada prenda permitida al quedar colgada, y sus cintas.
-    en(1.82, () => centelleo({ pan: -0.38 }))
-    en(2.12, () => centelleo({ pan: -0.05 }))
-    en(2.4, () => cinta({ pan: -0.38 }))
-    en(2.6, () => cinta({ pan: -0.05 }))
-    for (const [, , left, , , retraso] of [...TELAS_ROSA, ...TELAS_OTRAS]) en(retraso + 0.36, () => alfiler({ pan: (left - 520) / 600 }))
+    en(1.4 + 0.455 - 0.3, () => prendaCuelga({ pan: -0.2 }))
+    en(1.7 + 0.455 - 0.3, () => prendaCuelga({ pan: 0.15 }))
+    // Destello de cada prenda al quedar colgada.
+    en(1.82, () => centelleo({ pan: -0.2 }))
+    en(2.12, () => centelleo({ pan: 0.15 }))
+    RETRASO_COLORES.forEach((retraso, i) => en(retraso + 0.36, () => alfiler({ pan: (i - 1.5) / 4 })))
     a(INICIO_BOTON + 0.2, () => campanitaBoton())
-    en(INICIO_NO, () => {
-      const paso = () => {
-        if (!enPantalla.current || document.hidden) return
-        prendaCuelga({ retraso: CUELGA_NO - 0.3, pan: 0.35 })
-        cinta({ retraso: 0.8, pan: 0.35 }) // vCap empieza al 6.25% del ciclo
-        golpeSello({ retraso: PRIMER_SELLO - INICIO_NO, pan: 0.35 })
-        centelleo({ retraso: PRIMER_SELLO - INICIO_NO + 0.06, pan: 0.35 })
-      }
-      paso()
-      bucle = window.setInterval(paso, PASO_NO * 1000)
-    })
     return () => {
       timers.forEach((t) => window.clearTimeout(t))
-      window.clearInterval(bucle)
     }
   }, [visto, enPantalla])
 }
 
-/** Bloque de colores prohibidos (leyendas + telas), en px del escenario: de la primera leyenda al pie de las telas. */
+/** Bloque "Evita estos colores", en px del escenario: del título al pie de los nombres. */
 const PROHIBIDOS_ARRIBA = 556
-const PROHIBIDOS_ABAJO = 714
+const PROHIBIDOS_ABAJO = 700
 /**
- * Pie de las leyendas "✓ Traje / ✓ Vestido de gala" y distancia del borde inferior al tope de la píldora del botón
- * (contenedor de 88px con la píldora de 44px centrada): entre ambos se centra ese bloque.
+ * Pie de las prendas (gancho en 186 + 327 de alto, con un respiro) y distancia del borde inferior al tope de
+ * la píldora del botón (contenedor de 88px con la píldora de 44px centrada): entre ambos se centra ese bloque.
  */
-const FIN_LEYENDAS = 548
+const FIN_PRENDAS = 520
 const TOPE_BOTON = 66
 /**
- * Ancho mínimo que debe verse en pantallas angostas: las prendas y sus leyendas (x 190–850).
- * Los extremos de la guirnalda pueden salirse por los lados; así en el celular el escenario no queda diminuto.
+ * Ancho mínimo que debe verse en pantallas angostas: el traje y el vestido (x 360–735; el vestido llega más lejos).
+ * Los extremos de la guirnalda pueden salirse por los lados; así en el celular las prendas se ven grandes.
  */
-const ANCHO_PRENDAS = 660
+const ANCHO_PRENDAS = 470
 /**
  * Desde este ancho se montan mariposas, pájaros, las ramas de la pared y la raíz del marco.
  * En el celular quedan fuera de pantalla o solo recargan la animación.
  */
 const ANCHO_AMPLIO = 768
-/** Ancho del bloque de colores prohibidos (la leyenda más larga). */
-const ANCHO_PROHIBIDOS = 520
+/** Ancho del bloque "Evita estos colores" (la fila de muestras con sus nombres). */
+const ANCHO_PROHIBIDOS = 470
 
 /**
  * Escala del escenario para que quepa entre el título y el botón (nunca mayor que el diseño), la del bloque
  * de colores prohibidos (en el celular puede ser mayor: es más angosto que el escenario) y cuánto bajar
- * (px del escenario) ese bloque para que quede centrado entre las leyendas y el botón.
+ * (px del escenario) ese bloque para que quede centrado entre las prendas y el botón.
  */
 function useEscala(ref: RefObject<HTMLElement | null>) {
   const [medida, setMedida] = useState({ escala: 1, escalaProhibidos: 1, bajar: 0 })
@@ -205,8 +142,8 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
       const { width, height } = e.contentRect
       const porAlto = (height - MARGEN_SUP - MARGEN_INF) / ALTO_CONTENIDO
       const escala = Math.min(1, porAlto, Math.max((width - 32) / ANCHO, (width - 8) / ANCHO_PRENDAS))
-      const escalaProhibidos = Math.max(escala, Math.min(1, porAlto, (width - 24) / ANCHO_PROHIBIDOS))
-      const desde = MARGEN_SUP + FIN_LEYENDAS * escala
+      const escalaProhibidos = Math.min(1, porAlto, (width - 24) / ANCHO_PROHIBIDOS)
+      const desde = MARGEN_SUP + FIN_PRENDAS * escala
       const libre = height - TOPE_BOTON - desde
       const arriba = desde + (libre - (PROHIBIDOS_ABAJO - PROHIBIDOS_ARRIBA) * escalaProhibidos) / 2
       setMedida({ escala, escalaProhibidos, bajar: Math.max(0, (arriba - (MARGEN_SUP + PROHIBIDOS_ARRIBA * escala)) / escala) })
@@ -356,8 +293,8 @@ const RAYOS = Array.from({ length: 9 }, (_, i) => {
   return [Math.cos(a) * d, Math.sin(a) * d, 11 + (i % 3) * 3.5] as const
 })
 
-/** Estallido de chispas doradas en (x, y). Con `ciclo` se repite cada 3.2s (un sello por prenda). */
-function Chispas({ x, y, retraso, ciclo = false }: { x: number; y: number; retraso: number; ciclo?: boolean }) {
+/** Estallido de chispas doradas en (x, y). */
+function Chispas({ x, y, retraso }: { x: number; y: number; retraso: number }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute" style={{ left: x, top: y }}>
       {RAYOS.map(([dx, dy, t], i) => (
@@ -365,7 +302,7 @@ function Chispas({ x, y, retraso, ciclo = false }: { x: number; y: number; retra
           style={{
             width: t, height: t, left: -t / 2, top: -t / 2, '--dx': `${dx}px`, '--dy': `${dy}px`,
             filter: 'drop-shadow(0 0 4px rgba(255, 236, 170, 1)) drop-shadow(0 1px 1px rgba(138, 90, 18, 0.5))',
-            animation: ciclo ? `vChispaCiclo 3.2s ease-out ${retraso}s infinite both` : `vChispa 0.9s ease-out ${retraso}s both`,
+            animation: `vChispa 0.9s ease-out ${retraso}s both`,
           } as CSSProperties}>
           <path d={SPARK} fill="#F2C65A" />
         </svg>
@@ -429,45 +366,45 @@ const LENTEJUELAS = [
   `linear-gradient(45deg, ${ZIGZAG}) 0 0 / 8px 6px`,
 ]
 
-/**
- * Muestra de tela de satén prendida con un alfiler dorado, solo con CSS: pliegues en diagonal con
- * su brillo, la tela fruncida hacia el alfiler y un borde deshilachado apenas marcado.
- */
-function MuestraTela({ c }: { c: ColorTela }) {
+/** Muestra redonda de satén: brillo arriba a la izquierda y sombra abajo, con aro blanco. */
+function Muestra({ c, estilo }: { c: ColorTela; estilo?: CSSProperties }) {
   const fondo = [
-    `radial-gradient(90% 55% at 28% 22%, ${c.brillo}b3, transparent 65%)`,
-    // Dos pliegues curvos: la sombra de uno y el brillo del otro.
-    `radial-gradient(150% 80% at -10% 115%, transparent 52%, ${c.sombra}73 60%, transparent 68%)`,
-    `radial-gradient(120% 70% at 110% -10%, transparent 50%, ${c.brillo}8c 57%, transparent 64%)`,
     ...(c.lentejuelas ? LENTEJUELAS : []),
-    `linear-gradient(128deg, ${c.sombra} 0%, ${c.medio} 22%, ${c.brillo} 38%, ${c.medio} 52%, ${c.sombra} 70%, ${c.medio} 86%, ${c.brillo} 100%)`,
+    `radial-gradient(circle at 32% 26%, ${c.brillo} 0%, ${c.medio} 46%, ${c.sombra} 100%)`,
   ].join(', ')
   return (
-    <>
-      <span className="absolute inset-x-0 top-[5px] bottom-0"
-        style={{
-          background: fondo,
-          clipPath: 'polygon(3% 9%, 26% 3%, 50% 0, 74% 3%, 97% 9%, 100% 52%, 97% 97%, 50% 100%, 3% 97%, 0 52%)',
-          boxShadow: `inset 0 0 0 1px ${c.sombra}40, inset 0 -3px 4px ${c.sombra}55`,
-        }} />
-      {/* Alfiler: cabeza de perla dorada y la punta que entra en la tela */}
-      <span className="absolute top-[3px] left-[calc(50%-0.5px)] h-[7px] w-px bg-[#9a7a3c]" />
-      <span className="absolute top-0 left-[calc(50%-3.5px)] size-[7px] rounded-full shadow-[0_1px_1.5px_rgba(80,40,10,0.4)]"
-        style={{ background: 'radial-gradient(circle at 35% 30%, #fff8df, #e7bd62 48%, #9a6a1c)' }} />
-    </>
+    <span className="block size-[46px] rounded-full border-[3px] border-white shadow-[0_4px_8px_rgba(110,40,70,0.25)]"
+      style={{ background: fondo, ...estilo }} />
   )
 }
 
-/** Al pasar el cursor, la tela se sacude desde su alfiler y tintinea. */
-function FilaTelas({ telas }: { telas: Tela[] }) {
-  return telas.map(([color, nombre, left, h, r, retraso], i) => (
-    <span key={i} role="img" aria-label={nombre} title={nombre}
-      onPointerEnter={(e) => { if (sacudir(e.currentTarget, [r, r + 12, r - 9, r + 5, r - 2, r], 750)) alfiler({ pan: (left - 520) / 600 }) }}
-      className="pointer-events-auto absolute w-[44px] origin-top opacity-0 drop-shadow-[0_4px_5px_rgba(110,40,70,0.2)]"
-      style={{ '--r': `${r}deg`, left, top: telas === TELAS_ROSA ? 576 : 662, height: h, animation: `vPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) ${retraso}s both` } as CSSProperties}>
-      <MuestraTela c={color} />
-    </span>
-  ))
+/** "Evita estos colores": una fila de grupos, cada uno con sus muestras, una ✕ y su nombre debajo. */
+function ColoresNo() {
+  return (
+    <div className="absolute inset-x-0 top-[556px] flex flex-col items-center">
+      <p className="m-0 font-pinyon text-[34px] leading-none text-[#8E2A55]" style={{ animation: 'vRise .8s ease 3.4s both' }}>
+        Evita estos colores
+      </p>
+      <ul className="m-0 mt-[14px] flex list-none items-start gap-[30px] p-0">
+        {COLORES_NO.map((g, i) => (
+          <li key={g.nombre} aria-label={`No: ${g.nombre}${g.detalle ? ` ${g.detalle}` : ''}`}
+            onPointerEnter={(e) => { if (sacudir(e.currentTarget.firstElementChild as HTMLElement, [0, 8, -6, 3, -1, 0], 650)) alfiler({ pan: (i - 1.5) / 4 }) }}
+            className="pointer-events-auto flex flex-col items-center opacity-0"
+            style={{ '--r': '0deg', animation: `vPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) ${RETRASO_COLORES[i]}s both` } as CSSProperties}>
+            <span className="relative flex">
+              {g.tonos.map((c, k) => <Muestra key={k} c={c} estilo={k ? { marginLeft: -22 } : undefined} />)}
+              <svg viewBox="0 0 22 22" aria-hidden="true" className="absolute -top-[4px] -right-[6px] size-[20px] drop-shadow-[0_1px_2px_rgba(80,10,30,0.3)]">
+                <circle cx="11" cy="11" r="10.5" fill="#B4416E" stroke="#fff" strokeWidth="1.5" />
+                <path d="M7.4 7.4 L14.6 14.6 M14.6 7.4 L7.4 14.6" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="mt-[8px] font-cormorant text-[19px] leading-none font-semibold text-[#6B2B45]">{g.nombre}</span>
+            {g.detalle && <span className="mt-[3px] font-cormorant text-[15px] leading-none text-[#8A5A6E] italic">{g.detalle}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /*
@@ -609,7 +546,7 @@ function Escenario({ escala, escalaProhibidos, bajar, amplio }: { escala: number
   )
 }
 
-/** Tendedero de rosas con todo lo que cuelga de él: prendas, prohibidas con sello, leyendas y telas. */
+/** Tendedero de rosas con lo que cuelga de él (traje y vestido), sus nombres y los colores que no. */
 function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
   return (
     <>
@@ -617,41 +554,17 @@ function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
       <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[128px] h-[128.05px] w-[392px]" style={{ animation: 'vGrowL 1.6s cubic-bezier(.3,.7,.2,1) .6s both' }} />
       <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[520px] h-[128.05px] w-[392px]" style={{ transform: 'scaleX(-1)', animation: 'vGrowL 1.6s cubic-bezier(.3,.7,.2,1) .6s both' }} />
 
-      {/* Lo que sí */}
-      <PrendaColgada src={vest.traje} alt="Traje oscuro de gala (permitido)" left={235.5} w={119.8} h={325.76} giro={293} caida={1.4} meceDesde={2.7} pan={-0.3} />
-      <Chispas x={293} y={190} retraso={1.82} />
-      <PrendaColgada src={vest.vestidoBlanco} alt="Vestido largo blanco de gala (permitido)" left={386.95} w={230.8} h={327.36} giro={491} caida={1.7} meceDesde={3} pan={-0.05} />
-      <Chispas x={491} y={190} retraso={2.12} />
+      {/* Traje y vestido: el punto medio entre el centro de cada uno cae en 520, el eje del título y los colores */}
+      <PrendaColgada src={vest.traje} alt="Traje oscuro de gala (permitido)" left={360.45} w={119.8} h={325.76} giro={417.95} caida={1.4} meceDesde={2.7} pan={-0.2} />
+      <Chispas x={417.95} y={190} retraso={1.82} />
+      <PrendaColgada src={vest.vestidoBlanco} alt="Vestido largo blanco (permitido)" left={504.25} w={230.8} h={327.36} giro={608.3} caida={1.7} meceDesde={3} pan={0.15} />
+      <Chispas x={608.3} y={190} retraso={2.12} />
 
-      {/* Lo que no: pasan por el tercer gancho y reciben el sello */}
-      {PROHIBIDAS.map((p) => (
-        <div key={p.etiqueta}>
-          <div className="absolute inset-0 opacity-0" style={{ transformOrigin: '733px 186px', animation: `vNo ${CICLO_NO}s linear ${p.retraso}s infinite backwards` }}>
-            <img loading="lazy" decoding="async" src={p.src} alt={`No permitido: ${p.etiqueta}`} className="absolute top-[186px] block" style={{ left: p.left, width: p.w, height: p.h, filter: SOMBRA_PRENDA }} />
-            <img loading="lazy" decoding="async" src={vest.selloX} alt="" aria-hidden="true" className="absolute top-[268px] left-[698px] h-[98.88px] w-[70px] opacity-0 drop-shadow-[0_4px_6px_rgba(80,10,30,0.35)]"
-              style={{ animation: `vStamp ${CICLO_NO}s linear ${p.retraso}s infinite backwards` }} />
-          </div>
-          <p className={`${LEYENDA} top-[516px] left-[603px] w-[260px] opacity-0`} style={{ animation: `vCap ${CICLO_NO}s linear ${p.retraso}s infinite backwards` }}>
-            <Cinta si={false}>{p.etiqueta}</Cinta>
-          </p>
-        </div>
-      ))}
-      {/* Destello en cada sello (una prenda cada 3.2s) */}
-      <Chispas x={733} y={317} retraso={PRIMER_SELLO} ciclo />
-      <p className={`${LEYENDA} top-[516px] left-[193px] w-[200px]`} style={{ animation: 'vFade .8s ease 2.4s both' }}><Cinta si>Traje</Cinta></p>
-      <p className={`${LEYENDA} top-[516px] left-[391px] w-[200px]`} style={{ animation: 'vFade .8s ease 2.6s both' }}><Cinta si>Vestido de gala</Cinta></p>
 
-      {/* Colores prohibidos: centrados verticalmente entre las leyendas y el botón (en el celular, más grandes) */}
+      {/* Colores prohibidos: centrados verticalmente entre las prendas y el botón (en el celular, más grandes) */}
       <div className="pointer-events-none absolute inset-0"
         style={{ transformOrigin: `${ANCHO / 2}px ${PROHIBIDOS_ARRIBA}px`, transform: `translateY(${bajar.toFixed(1)}px) scale(${ampliar.toFixed(3)})` }}>
-        <p className="absolute inset-x-0 top-[556px] m-0 text-center font-cinzel text-[12px] font-bold tracking-[.22em] whitespace-nowrap text-[#8E2A55]" style={{ animation: 'vRise .8s ease 3.4s both' }}>
-          PROHIBIDO EL ROSADO EN TODAS SUS TONALIDADES
-        </p>
-        <FilaTelas telas={TELAS_ROSA} />
-        <p className="absolute inset-x-0 top-[642px] m-0 text-center font-cinzel text-[12px] font-bold tracking-[.22em] whitespace-nowrap text-[#8E2A55]" style={{ animation: 'vRise .8s ease 4.2s both' }}>
-          TAMPOCO AZUL MARINO, BEIGE NI CHAMPAÑA
-        </p>
-        <FilaTelas telas={TELAS_OTRAS} />
+        <ColoresNo />
       </div>
     </>
   )

@@ -5,10 +5,6 @@
 /* Prenda que cae al gancho y se mece hasta quedar quieta. */
 @keyframes vDrop{0%{opacity:0;transform:translateY(-70px) rotate(0)}35%{opacity:1;transform:translateY(0) rotate(-6deg)}55%{transform:rotate(4deg)}72%{transform:rotate(-2deg)}86%{transform:rotate(1deg)}100%{opacity:1;transform:rotate(0)}}
 @keyframes vIdle{0%,100%{transform:rotate(-0.8deg)}50%{transform:rotate(0.8deg)}}
-/* Prenda prohibida: entra deslizándose, recibe el sello y se va (ciclo de 12.8s, una de cuatro prendas). */
-@keyframes vNo{0%{opacity:0;transform:translateX(170px) rotate(12deg)}3.75%{opacity:1}6.875%{transform:translateX(0) rotate(-7deg)}9.375%{transform:translateX(0) rotate(4deg)}11.875%{transform:translateX(0) rotate(-2deg)}14.375%{transform:translateX(0) rotate(1deg)}16.25%,21.875%{opacity:1;transform:translateX(0) rotate(0)}25.625%{opacity:0;transform:translateX(0) translateY(-26px) rotate(0)}100%{opacity:0;transform:translateX(170px)}}
-@keyframes vStamp{0%,10%{opacity:0;transform:scale(2.4) rotate(-24deg)}12%{opacity:1;transform:scale(.9) rotate(-9deg)}13.25%{transform:scale(1.04) rotate(-9deg)}14.25%,21.875%{opacity:1;transform:scale(1) rotate(-9deg)}25%,100%{opacity:0;transform:scale(1) rotate(-9deg)}}
-@keyframes vCap{0%,6.25%{opacity:0;transform:translateY(6px)}8.75%,21.875%{opacity:1;transform:translateY(0)}25%,100%{opacity:0;transform:translateY(0)}}
 /* Muestra de tela que cae y queda prendida con su alfiler (inclinación en --r). */
 @keyframes vPop{0%{opacity:0;transform:translateY(-18px) scale(.6) rotate(var(--r))}60%{opacity:1;transform:translateY(2px) scale(1.06) rotate(var(--r))}100%{opacity:1;transform:translateY(0) scale(1) rotate(var(--r))}}
 /* Pájaros que cruzan la sección de lado a lado. */
@@ -19,8 +15,6 @@
 @keyframes vVaiven{0%,100%{transform:translateX(-24px) rotate(-30deg) rotateX(0deg)}50%{transform:translateX(24px) rotate(40deg) rotateX(65deg)}}
 /* Chispa que sale disparada una vez (--dx, --dy). */
 @keyframes vChispa{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}
-/* La misma, repetida en cada sello (ciclo de 3.2s: estalla al inicio y descansa). */
-@keyframes vChispaCiclo{0%{opacity:0;transform:translate(0,0) scale(.3)}4%{opacity:1}28%,100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg)}}
 /* Mariposas de "Código de vestimenta": recorren toda su zona (left/top en % del hueco entre nubes, vea ZONA_IZQ/DER). */
 @keyframes vZona0{0%{left:15%;top:20%}20%{left:70%;top:55%}40%{left:92%;top:8%}60%{left:45%;top:88%}80%{left:4%;top:60%}100%{left:15%;top:20%}}
 @keyframes vZona1{0%{left:80%;top:75%}20%{left:30%;top:96%}40%{left:8%;top:22%}60%{left:55%;top:4%}80%{left:96%;top:42%}100%{left:80%;top:75%}}
