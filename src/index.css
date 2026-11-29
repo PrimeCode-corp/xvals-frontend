@@ -19,12 +19,14 @@
   :root {
     --xv-css: 1;
   }
-  /* Mismo fondo que el hero: es lo que se ve a través del velo de entrada. */
+  /* Mismo fondo que el hero: es lo que se ve a través del velo de entrada. Sin background-attachment: fixed
+     (en el celular se repintaba en cada cuadro del scroll, iba desfasado y dejaba franjas blancas) y con
+     color de respaldo: lo que aún no se pintó o destapa la barra del navegador queda rosado, no blanco. */
   body {
     background:
       radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 0 0 / 40px 40px,
       radial-gradient(circle, transparent 17px, rgba(255, 255, 255, 0.3) 18px, transparent 21px) 20px 20px / 40px 40px,
-      linear-gradient(170deg, #f6bfd0 0%, #f0a7be 50%, #f4b7ca 100%) fixed;
+      linear-gradient(170deg, #f6bfd0 0%, #f0a7be 50%, #f4b7ca 100%) #f0a7be;
   }
   /* Fundido al terminar de cargar (main.tsx pone data-cargada). En la capa base: las clases de
      opacidad o transición de cada imagen siguen mandando. */
