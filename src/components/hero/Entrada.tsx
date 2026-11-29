@@ -44,11 +44,13 @@ const HALO = '[text-shadow:0_0_6px_rgba(255,248,250,0.95),0_1px_1px_rgba(255,255
  * (vea App) y la entrada se muestra antes de tiempo con "Cargando tu invitación…" y la barra; no se puede
  * tocar hasta que todo termine.
  */
-export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloqueada = false }: {
+export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, paso, bloqueada = false }: {
   invitado?: string
   onEntrar: () => void
   lista?: boolean
   progreso?: number
+  /** Cuánto suma a `progreso` cada parte que termina (para que la barra avance sola entre una y otra). */
+  paso?: number
   bloqueada?: boolean
 }) {
   const [tocada, setTocada] = useState(false)
@@ -171,7 +173,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
           {bloqueada ? (
             <span key="cargando" className="flex flex-col items-center gap-2.5">
               <span>CARGANDO TU INVITACIÓN…</span>
-              <Barra progreso={progreso} />
+              <Barra progreso={progreso} paso={paso} />
             </span>
           ) : !preparando && !espero ? (
             <span key="lista" className="inline-block animate-[hFade_0.6s_ease_both]">
@@ -180,7 +182,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
           ) : (
             <span key="preparando" className="flex flex-col items-center gap-2.5">
               <span className="animate-[hFade_0.4s_ease_both]">PREPARANDO TU INVITACIÓN…</span>
-              <Barra progreso={progreso} />
+              <Barra progreso={progreso} paso={paso} />
             </span>
           )}
         </span>
@@ -190,12 +192,36 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
   )
 }
 
-/** Barra dorada de avance (`progreso`, 0–1). */
-function Barra({ progreso }: { progreso: number }) {
+/** Tras cada avance real, la barra sigue estirándose sola durante este tiempo (ms)… */
+const ESTIRAR_MS = 7000
+/** …hasta esta parte del paso siguiente (sin llegar a él: no adelanta lo que aún no terminó). */
+const ESTIRAR_HASTA = 0.8
+
+/**
+ * Barra dorada de avance (`progreso`, 0–1). Avanza con `transform` (lo anima la tarjeta gráfica: no se
+ * traba aunque el hilo principal esté ocupado preparando la escena). Entre una parte terminada y la
+ * siguiente (una imagen grande puede tardar varios segundos con mala señal) sigue estirándose despacio
+ * hacia `paso` más allá, así no parece trabada ni avanza a saltos. Nunca retrocede.
+ */
+function Barra({ progreso, paso = 0.04 }: { progreso: number; paso?: number }) {
+  const objetivo = Math.min(1, Math.max(0.04, progreso))
+  const [estirada, setEstirada] = useState<{ desde: number; hasta: number } | null>(null)
+  useEffect(() => {
+    if (objetivo >= 1) return
+    // Primero llega al avance real (transición corta) y luego se estira lento
+    const t = window.setTimeout(() => setEstirada({ desde: objetivo, hasta: Math.min(objetivo + paso * ESTIRAR_HASTA, 0.97) }), 350)
+    return () => window.clearTimeout(t)
+  }, [objetivo, paso])
+  const valor = Math.max(objetivo, estirada?.hasta ?? 0)
+  const lenta = estirada?.desde === objetivo && objetivo < 1
   return (
     <span aria-hidden="true" className="h-[5px] w-[200px] overflow-hidden rounded-full bg-[rgba(122,46,80,0.14)] shadow-[inset_0_1px_1px_rgba(122,46,80,0.18)]">
-      <span className="block h-full rounded-full transition-[width] duration-300 ease-out"
-        style={{ width: `${Math.round(Math.max(0.04, progreso) * 100)}%`, background: 'linear-gradient(90deg, #B8862F, #E9C46A 60%, #F6DE96)' }} />
+      <span className="block h-full w-full origin-left rounded-full"
+        style={{
+          transform: `scaleX(${valor.toFixed(4)})`,
+          transition: lenta ? `transform ${ESTIRAR_MS}ms cubic-bezier(.15,.6,.35,1)` : 'transform .35s ease-out',
+          background: 'linear-gradient(90deg, #B8862F, #E9C46A 60%, #F6DE96)',
+        }} />
     </span>
   )
 }

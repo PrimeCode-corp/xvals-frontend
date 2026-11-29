@@ -23,7 +23,7 @@ const FUNDIDO_ENTRADA = 0; // s
 /** Del llamado a `iniciarMusica()` al primer sonido. */
 export const ADELANTO_MUSICA = 0; // s
 
-// El archivo (≈150 KB) se descarga solo cuando la invitación es válida (vea App), con prioridad
+// El archivo (≈150 KB) se descarga cuando la invitación es válida y ya bajaron las imágenes del hero (vea App), con prioridad
 // baja para no quitarle ancho de banda a las imágenes; se decodifica cuando ya existe el contexto de audio.
 let archivo: Promise<ArrayBuffer> | null = null;
 /** Empieza a descargar la canción (una sola vez). */

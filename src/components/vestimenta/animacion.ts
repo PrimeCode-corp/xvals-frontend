@@ -38,6 +38,11 @@ export function useVisto<T extends Element>() {
   return [ref, visto] as const
 }
 
+/** Cuánto debe estar fuera de pantalla (más el margen) una zona antes de pausar sus animaciones. */
+const PAUSA_TRAS_MS = 2000
+/** Margen para reanudar antes de que la zona entre a la vista (y pausarla después de que salga). */
+const MARGEN_REANUDAR = '50% 0px'
+
 /**
  * Pausa las animaciones de un elemento y de todo lo que tiene dentro mientras no está en pantalla
  * (atributo `data-pausa`, regla en index.css). Fuera de pantalla el navegador no delega estas animaciones
@@ -55,9 +60,18 @@ export function usePausaFueraDePantalla<T extends HTMLElement>(activa = true) {
       el.removeAttribute('data-pausa')
       return
     }
-    const io = new IntersectionObserver(([e]) => el.toggleAttribute('data-pausa', !e.isIntersecting))
+    // Se reanuda media pantalla antes de que se vea (reactivar sus animaciones cuesta un cuadro largo:
+    // mejor que no caiga cuando aparece) y se pausa solo tras PAUSA_TRAS_MS fuera: en un desplazamiento
+    // rápido de ida y vuelta ya no se pausa y reanuda varias veces (se notaba como tirones).
+    let espera = 0
+    const io = new IntersectionObserver(([e]) => {
+      clearTimeout(espera)
+      if (e.isIntersecting) el.removeAttribute('data-pausa')
+      else espera = window.setTimeout(() => el.setAttribute('data-pausa', ''), PAUSA_TRAS_MS)
+    }, { rootMargin: MARGEN_REANUDAR })
     io.observe(el)
     return () => {
+      clearTimeout(espera)
       io.disconnect()
       el.removeAttribute('data-pausa')
     }

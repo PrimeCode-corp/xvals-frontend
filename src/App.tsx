@@ -43,21 +43,31 @@ function App() {
   // de la apertura), el velo dice "Preparando tu invitación…" y la escena arranca sola al terminar
   // (o a los ESPERA_MAXIMA_MS: con mala señal no se queda trabada). La música no se espera.
   const valida = invitado.estado === 'listo'
-  const [progreso, setProgreso] = useState(0)
+  // Avance: cada imagen del hero es un paso y el código de las secciones, otro (si no, la barra podía
+  // quedarse llena esperándolo).
+  const [imagenesHechas, setImagenesHechas] = useState({ hechas: 0, total: 0 })
+  const [seccionesListas, setSeccionesListas] = useState(false)
+  const pasos = imagenesHechas.total + 1
+  const progreso = imagenesHechas.total ? (imagenesHechas.hechas + (seccionesListas ? 1 : 0)) / pasos : 0
   const [preparada, setPreparada] = useState(false)
   useEffect(() => {
     if (!valida) return
     let vigente = true
     const listo = () => vigente && setPreparada(true)
-    const imagenes = precargarImagenesHero((hechas, total) => setProgreso(total ? hechas / total : 1))
-    void Promise.allSettled([cargarSecciones(), imagenes.promesa]).then(listo)
+    const imagenes = precargarImagenesHero((hechas, total) => setImagenesHechas({ hechas, total }))
+    const secciones = cargarSecciones().finally(() => vigente && setSeccionesListas(true))
+    void Promise.allSettled([secciones, imagenes.promesa]).then(listo)
     const t = window.setTimeout(listo, ESPERA_MAXIMA_MS)
     // Audio listo de antemano: el contexto (en pausa hasta el toque), su reverb y la canción decodificada.
     // Hecho en un rato libre de la entrada, el toque solo lo reanuda y la escena arranca sin tirones.
+    // La canción se descarga después de las imágenes: si no, con mala señal les quitaba ancho de banda y
+    // la barra de "Preparando…" se quedaba trabada esperando imágenes que la escena sí necesita.
     const enReposo = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300))
     const r = enReposo(() => {
       prepararAudio()
-      void precargarMusica().then(decodificarMusica, () => {})
+      void imagenes.promesa.then(() => {
+        if (vigente) void precargarMusica().then(decodificarMusica, () => {})
+      })
     })
     return () => {
       vigente = false
@@ -118,7 +128,8 @@ function App() {
       )}
       {/* Siempre en el mismo lugar del árbol: si se adelantó, al llegar los datos no se vuelve a montar */}
       <Entrada invitado={invitado.estado === 'listo' ? nombreInvitado(invitado.datos) || undefined : undefined} onEntrar={entrar} lista={preparada}
-        progreso={!adelantada ? progreso : valida ? PARTE_DATOS + (1 - PARTE_DATOS) * progreso : avanceDatos} bloqueada={adelantada && !preparada} />
+        progreso={!adelantada ? progreso : valida ? PARTE_DATOS + (1 - PARTE_DATOS) * progreso : avanceDatos}
+        paso={(adelantada ? 1 - PARTE_DATOS : 1) / pasos} bloqueada={adelantada && !preparada} />
     </>
   )
 }
