@@ -42,6 +42,17 @@
 	@revalidar not path /assets/*
 	header @revalidar Cache-Control "no-cache"
 
+	# Posicionamiento: solo la portada se indexa. Las invitaciones (/i/<código> o ?i=<código>) son
+	# personales: noindex aunque alguien publique un enlace (robots.txt además no las deja rastrear).
+	@invitacion path /i/*
+	header @invitacion X-Robots-Tag "noindex, nofollow"
+	@invitacionConsulta query i=*
+	header @invitacionConsulta X-Robots-Tag "noindex, nofollow"
+
+	# El manifest (íconos para Android) con su tipo: Caddy no lo reconoce por la extensión.
+	@manifest path /site.webmanifest
+	header @manifest Content-Type "application/manifest+json"
+
 	# Un asset que no existe (p. ej. el HTML de un despliegue pide un hash que este servidor aún no
 	# tiene) es un 404 que no se guarda. Antes caía en index.html y el navegador guardaba ese HTML
 	# como si fuera la imagen: se veía rota hasta borrar la caché.

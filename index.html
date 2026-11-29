@@ -2,13 +2,62 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>XVals - Tus quince, a tu ritmo</title>
+    <meta name="description" content="Invitaciones digitales para quinceaños: animadas, elegantes y con confirmación de asistencia en línea. XVals, tus quince, a tu ritmo." />
+    <link rel="canonical" href="https://www.xvals.net/" />
+    <meta name="author" content="Prime Code" />
+    <meta name="theme-color" content="#F0A7BE" />
+
+    <!-- Íconos (public/): favicon, iOS y Android (manifest) -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Vista previa al compartir el enlace (WhatsApp, Facebook, X…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="XVals" />
+    <meta property="og:locale" content="es_PE" />
+    <meta property="og:title" content="XVals - Tus quince, a tu ritmo" />
+    <meta property="og:description" content="Invitaciones digitales para quinceaños: animadas, elegantes y con confirmación de asistencia en línea." />
+    <meta property="og:url" content="https://www.xvals.net/" />
+    <!-- Una sola vista previa para todos los enlaces, también los de invitación (todas las rutas sirven este HTML).
+         og-image.png: 1200×630 (proporción de WhatsApp, Facebook y X), < 300 KB, URL absoluta en https. -->
+    <meta property="og:image" content="https://www.xvals.net/og-image.png" />
+    <meta property="og:image:secure_url" content="https://www.xvals.net/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="XVals: tus quince, a tu ritmo. Invitaciones digitales para quinceaños." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="XVals - Tus quince, a tu ritmo" />
+    <meta name="twitter:description" content="Invitaciones digitales para quinceaños: animadas, elegantes y con confirmación de asistencia en línea." />
+    <meta name="twitter:image" content="https://www.xvals.net/og-image.png" />
+
+    <!-- Datos estructurados: el sitio y quién lo desarrolla -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "XVals",
+        "alternateName": "XVals - Tus quince, a tu ritmo",
+        "url": "https://www.xvals.net/",
+        "description": "Invitaciones digitales para quinceaños: animadas, elegantes y con confirmación de asistencia en línea.",
+        "inLanguage": "es",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Prime Code",
+          "email": "gerencia@prime-code.net",
+          "telephone": "+51 933 509 738",
+          "sameAs": ["https://www.instagram.com/prime_code.tech/", "https://www.facebook.com/profile.php?id=61596526883753"]
+        }
+      }
+    </script>
     <!-- Fuentes de la pantalla de entrada (src/fuentes.css): se piden ya, sin esperar a leer el CSS. -->
     <link rel="preload" href="/src/assets/fuentes/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/assets/fuentes/pinyon-script-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/assets/fuentes/cormorant-garamond-italica-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <title>Invitación XV · Libro de cuento</title>
     <style>
       /*
        * Pantalla de carga inicial: está en el HTML para verse al instante, antes de que lleguen el CSS y

@@ -1,0 +1,15 @@
+{
+  "name": "XVals - Tus quince, a tu ritmo",
+  "short_name": "XVals",
+  "description": "Invitaciones digitales para quinceaños: animadas, elegantes y con confirmación de asistencia en línea.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0A7BE",
+  "theme_color": "#F0A7BE",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

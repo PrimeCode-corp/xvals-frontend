@@ -7,7 +7,7 @@ import { ES_MOVIL } from './pantalla'
  */
 const f = imagenes(
   import.meta.glob<string>(
-    ['../../assets/hero/*.{webp,avif}', '../../assets/hero/movil/*.{webp,avif}', '!../../assets/hero/personaje.*'],
+    ['../../assets/hero/*.{webp,avif}', '../../assets/hero/movil/*.{webp,avif}'],
     { eager: true, import: 'default' },
   ),
 )

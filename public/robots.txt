@@ -1,0 +1,9 @@
+# XVals: se indexa la página principal. Las invitaciones (/i/<código> o ?i=<código>) son personales:
+# no se rastrean (y el servidor además les pone X-Robots-Tag: noindex).
+User-agent: *
+Allow: /
+Disallow: /i/
+Disallow: /*?i=
+Disallow: /*&i=
+
+Sitemap: https://www.xvals.net/sitemap.xml

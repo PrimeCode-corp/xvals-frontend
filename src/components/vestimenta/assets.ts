@@ -3,7 +3,7 @@ import { imagenes } from '../imagenes'
 /** Por nombre de archivo en src/assets/vestimenta/ (sin extensión), en AVIF o WebP (vea ../imagenes.ts). */
 const f = imagenes(
   import.meta.glob<string>(
-    ['../../assets/vestimenta/*.{webp,avif}', '!../../assets/vestimenta/{hombre,mujer}-*', '!../../assets/vestimenta/vestido-gala.*', '!../../assets/vestimenta/{no-*,sello-x}.*'],
+    '../../assets/vestimenta/*.{webp,avif}',
     { eager: true, import: 'default' },
   ),
 )
