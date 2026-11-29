@@ -573,6 +573,11 @@ export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean;
   const pausaDecoracion = usePausaFueraDePantalla<HTMLDivElement>();
   const [libroAbierto, setLibroAbierto] = useState(false);
   const [mostrarBoton, setMostrarBoton] = useState(false);
+  // Terminada la apertura (sincronizada con sonidos), el hero entero, libro incluido, se pausa al salir de
+  // pantalla: sus destellos, vaivenes y la ardilla seguían corriendo con la sección 2 a la vista y
+  // trababan el desplazamiento en el visor de WhatsApp.
+  const [aperturaTerminada, setAperturaTerminada] = useState(false);
+  const pausaHero = usePausaFueraDePantalla<HTMLDivElement>(aperturaTerminada);
   const handleAbierto = useCallback(() => {
     setLibroAbierto(true);
     onLibroAbierto?.();
@@ -583,7 +588,11 @@ export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean;
       setMostrarBoton(true);
       campanitaBoton({ retraso: 0.3 });
     }, RETRASO_BOTON_MS);
-    return () => window.clearTimeout(t);
+    const fin = window.setTimeout(() => setAperturaTerminada(true), RETRASO_BOTON_MS + 2500);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(fin);
+    };
   }, [libroAbierto]);
 
   // Vals de fondo: entra en el golpe del primer polvo de hada (ver SONIDOS_INTRO en LibroCuento).
@@ -618,7 +627,7 @@ export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean;
     // Sin fondo propio: el patrón del body (index.css) sigue sin cortes en la sección siguiente.
     // Solo recorta en horizontal: la sombra del libro continúa sobre la sección siguiente
     // en vez de cortarse en recto (la decoración se recorta en su propio contenedor).
-    <div className='relative min-h-svh overflow-x-clip font-cormorant text-tinta'>
+    <div ref={pausaHero} className='relative min-h-svh overflow-x-clip font-cormorant text-tinta'>
       <SimbolosSvg />
       <BotonSonido />
 

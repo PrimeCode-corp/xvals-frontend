@@ -85,7 +85,8 @@ fieldset > .xf-aviso{left:212px}
 /* Rosas que cubren el regalo y salen volando para descubrirlo */
 @keyframes fRoseOut{0%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--r))}15%{transform:translate(-50%,-50%) scale(1.08) rotate(var(--r))}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.55) rotate(calc(var(--r) + var(--sp)))}}
 @keyframes fFrameIn{0%{opacity:0;transform:translateY(-36px) scale(.82) rotate(-3deg)}60%{opacity:1}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
-@keyframes fGrowX{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+/* Adorno que se abre desde el centro: con transform (clip-path se recalculaba en cada cuadro y trababa el scroll). */
+@keyframes fGrowX{from{transform:scaleX(0);opacity:0}30%{opacity:1}to{transform:scaleX(1);opacity:1}}
 /* Mensaje de "respuesta enviada" */
 @keyframes fPop{0%{opacity:0;transform:scale(.85)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
 

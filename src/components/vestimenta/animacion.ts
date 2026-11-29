@@ -45,15 +45,23 @@ export function useVisto<T extends Element>() {
  * WhatsApp), la página se traba aunque no se vean. Solo para decoración en bucle (nubes, ramos,
  * destellos, mariposas): lo que va sincronizado con sonidos (prendas, sellos, la intro) no se pausa.
  */
-export function usePausaFueraDePantalla<T extends HTMLElement>() {
+export function usePausaFueraDePantalla<T extends HTMLElement>(activa = true) {
   const ref = useRef<T>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    // Inactiva (p. ej. el hero mientras dura su apertura, sincronizada con sonidos): no pausa nada.
+    if (!activa) {
+      el.removeAttribute('data-pausa')
+      return
+    }
     const io = new IntersectionObserver(([e]) => el.toggleAttribute('data-pausa', !e.isIntersecting))
     io.observe(el)
-    return () => io.disconnect()
-  }, [])
+    return () => {
+      io.disconnect()
+      el.removeAttribute('data-pausa')
+    }
+  }, [activa])
   return ref
 }
 

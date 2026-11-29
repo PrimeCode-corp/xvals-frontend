@@ -7,6 +7,7 @@ import { Destello, Mariposa } from '../hero/Decor'
 import '../hero/hero.css'
 import { alfiler, campanitaBoton, centelleo, crecerRaiz, desplegarTendal, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
 import { vest } from './assets'
+import { FloraQueCrece } from './FloraQueCrece'
 import './vestimenta.css'
 import { useEnPantalla, usePausaFueraDePantalla, useVisto, type Vuelo } from './animacion'
 import { EVENTO } from '../../datos'
@@ -102,7 +103,7 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
     // Antes del tendedero: el título entra con un poco de polvo mágico y la raíz crece en el marco.
     a(0.05, () => polvoDeHada({ dur: 0.8, panDesde: -0.35, panHasta: 0.35 }))
     a(INICIO_RAIZ, () => crecerRaiz({ dur: DUR_RAIZ }))
-    // El tendedero se despliega desde las rosas de los extremos (vGrowL).
+    // El tendedero se despliega desde las rosas de los extremos (FloraQueCrece).
     en(TENDAL_DESDE, () => desplegarTendal({ dur: TENDAL_DUR - 0.2 }))
     // El "tic" del gancho suena 0.3s después del roce: lo alineamos con el 35% de vDrop (1.3s).
     en(CAIDA_TRAJE + 0.455 - 0.3, () => prendaCuelga({ pan: -0.2 }))
@@ -309,15 +310,19 @@ const RAYOS = Array.from({ length: 9 }, (_, i) => {
 function Chispas({ x, y, retraso }: { x: number; y: number; retraso: number }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute" style={{ left: x, top: y }}>
+      {/* Se anima el <span> (HTML): animado directo, el <svg> no se delega a la tarjeta gráfica y trababa
+          el desplazamiento justo al entrar la sección (vea CLAUDE.md). */}
       {RAYOS.map(([dx, dy, t], i) => (
-        <svg key={i} viewBox="0 0 20 20" className="absolute opacity-0"
+        <span key={i} className="absolute block opacity-0"
           style={{
             width: t, height: t, left: -t / 2, top: -t / 2, '--dx': `${dx}px`, '--dy': `${dy}px`,
-            filter: 'drop-shadow(0 0 4px rgba(255, 236, 170, 1)) drop-shadow(0 1px 1px rgba(138, 90, 18, 0.5))',
             animation: `vChispa 0.9s ease-out ${retraso}s both`,
           } as CSSProperties}>
-          <path d={SPARK} fill="#F2C65A" />
-        </svg>
+          <svg viewBox="0 0 20 20" className="block size-full"
+            style={{ filter: 'drop-shadow(0 0 4px rgba(255, 236, 170, 1)) drop-shadow(0 1px 1px rgba(138, 90, 18, 0.5))' }}>
+            <path d={SPARK} fill="#F2C65A" />
+          </svg>
+        </span>
       ))}
     </div>
   )
@@ -563,8 +568,8 @@ function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
   return (
     <>
       {/* Guirnalda de rosas de la que cuelgan las prendas */}
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[128px] h-[128.05px] w-[392px]" style={{ animation: `vGrowL ${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s both` }} />
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[520px] h-[128.05px] w-[392px]" style={{ transform: 'scaleX(-1)', animation: `vGrowL ${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s both` }} />
+      <FloraQueCrece src={img.floraHeader} className="top-[130.21px] left-[128px] h-[128.05px] w-[392px]" animacion={`${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s`} />
+      <FloraQueCrece src={img.floraHeader} className="top-[130.21px] left-[520px] h-[128.05px] w-[392px]" espejo animacion={`${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s`} />
 
       {/* Traje y vestido: el punto medio entre el centro de cada uno cae en 520, el eje del título y los colores */}
       <PrendaColgada src={vest.traje} alt="Traje oscuro de gala (permitido)" left={360.45} w={119.8} h={325.76} giro={417.95} caida={CAIDA_TRAJE} meceDesde={CAIDA_TRAJE + 1.3} pan={-0.2} />
@@ -591,7 +596,28 @@ function PajarosVolando() {
 }
 
 /** Sección "Código de vestimenta": formal, sin rosados, azul marino, beige ni champaña. */
+/**
+ * Imágenes de la presentación (se montan al entrar la sección en pantalla): se descargan y decodifican
+ * apenas se monta la sección, segundos antes de llegar. Si no, bajaban y se decodificaban en medio del
+ * desplazamiento de la sección 1 a la 2, que se entrecortaba (sobre todo en el visor de WhatsApp).
+ */
+function usePrecargarPresentacion() {
+  useEffect(() => {
+    const enReposo = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200))
+    const r = enReposo(() => {
+      for (const src of [vest.traje, vest.vestidoBlanco, img.floraHeader]) {
+        const i = new Image()
+        i.decoding = 'async'
+        i.src = src
+        void i.decode?.().catch(() => {})
+      }
+    })
+    return () => (window.cancelIdleCallback ?? window.clearTimeout)(r)
+  }, [])
+}
+
 export function CodigoVestimenta() {
+  usePrecargarPresentacion()
   const [ref, visto] = useVisto<HTMLElement>()
   const { escala, escalaProhibidos, bajar } = useEscala(ref)
   const amplio = useAnchoMinimo(ANCHO_AMPLIO)

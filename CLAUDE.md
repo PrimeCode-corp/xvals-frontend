@@ -58,6 +58,10 @@ Sections share helpers across folders (e.g. `confirmar` imports `useEnPantalla`,
 - Don't run animations on hidden (`visibility: hidden`) elements; start them when shown (`BotonConfirmar`).
 - Decorative loops go inside an element with `usePausaFueraDePantalla()` (`vestimenta/animacion.ts`), which pauses them while off screen. Don't use it on animations synced with sounds (garments, stamps, the intro).
 - Things that are no longer visible get unmounted, not just faded out (the book cover after it opens).
+- No `backdrop-filter` on anything fixed on screen while scrolling (the sound button had it: the blur was recomputed every scroll frame). Modal overlays may keep it.
+- Garlands that "grow" use `FloraQueCrece` (`vestimenta/FloraQueCrece.tsx`, the sliding-window technique), not `clip-path`.
+- The hero pauses entirely when off screen once its opening is over (`usePausaFueraDePantalla(aperturaTerminada)`), book included.
+- Images a section mounts only when it enters the screen are fetched and decoded in advance when the section mounts (`usePrecargarPresentacion` in `CodigoVestimenta`), not mid-scroll.
 
 **Audio** (`components/hero/sonidos.ts`, `musica.ts`): all sound effects are synthesized with Web Audio (no files); background music is `src/assets/audio/musica-fondo.mp3`, a ~12 s seamless loop taken from the client's clip. It's laid out as [0.5 s margin][loop][0.5 s margin], and `musica.ts` repeats only the middle section via `loopStart`/`loopEnd` (`MARGEN`, `BUCLE`), which keeps the seam exact despite MP3 encoder delay. If the file changes, update those constants. `prepararAudio()` creates the AudioContext (suspended), the reverb and the noise buffers in an idle moment while `Entrada` is showing, and `decodificarMusica()` decodes the song. The tap only resumes the context. Everything is silent until `iniciarAudio()` is called from a user gesture, and goes through a master bus that the mute button (`BotonSonido`) controls.
 

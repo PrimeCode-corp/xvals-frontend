@@ -5,6 +5,7 @@ import { Brillo, Destello, Mariposa } from '../hero/Decor'
 import '../hero/hero.css'
 import { candado, carruaje, centelleo, desenrollar, polvoDeHada, respuestaEnviada, rosasVuelan } from '../hero/sonidos'
 import { useEnPantalla, usePausaFueraDePantalla, useVisto, VUELOS_DER, VUELOS_IZQ, type Vuelo } from '../vestimenta/animacion'
+import { FloraQueCrece } from '../vestimenta/FloraQueCrece'
 import '../vestimenta/vestimenta.css'
 import { conf } from './assets'
 import { Ficha, Renglon } from './Ficha'
@@ -677,8 +678,8 @@ function Formulario() {
       {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
       {esquina('scaleY(-1)', 'bottom-2.5 left-2.5')}
       {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute -top-[38px] -left-[34px] h-[78px] w-[240px]" style={{ animation: 'vGrowL 1.4s cubic-bezier(.3,.7,.2,1) .5s both' }} />
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute -top-[38px] -right-[34px] h-[78px] w-[240px]" style={{ transform: 'scaleX(-1)', animation: 'vGrowL 1.4s cubic-bezier(.3,.7,.2,1) .5s both' }} />
+      <FloraQueCrece src={img.floraHeader} className="-top-[38px] -left-[34px] h-[78px] w-[240px]" animacion="1.4s cubic-bezier(.3,.7,.2,1) .5s" />
+      <FloraQueCrece src={img.floraHeader} className="-top-[38px] -right-[34px] h-[78px] w-[240px]" espejo animacion="1.4s cubic-bezier(.3,.7,.2,1) .5s" />
 
       <div className="text-center">
         <h2 id="confirmar-titulo" className="m-0 font-pinyon text-[44px] leading-none font-normal text-[#8E2A55]" style={{ animation: 'fIn .9s ease .35s both' }}>
