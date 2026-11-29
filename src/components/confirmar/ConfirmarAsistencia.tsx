@@ -13,6 +13,7 @@ import type { Verificacion } from './ConfirmarEnvio'
 import { enlaceSoporte, telefonoVisible } from './soporte'
 import { EDAD_AUTORIZA, type Tutor } from './tutor-datos'
 import { ModalConfirmarEnvio, ModalPolitica, ModalQrYape, ModalTutor, ModalUbicacion } from './modales'
+import { predecodificar } from '../predecodificar'
 import { precargarModales } from './cargar-modales'
 import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
@@ -1110,6 +1111,14 @@ export function ConfirmarAsistencia() {
   useEffect(() => precargarModales(), [])
   const [ref, visto] = useVisto<HTMLElement>()
   const { escala, movil } = useEscala(ref)
+  // Lo que se monta al entrar en pantalla (formulario, regalo y, en pantallas anchas, el evento con su
+  // carruaje) se decodifica por adelantado, apenas se monta la sección (vea predecodificar).
+  useEffect(() => {
+    predecodificar([
+      conf.esquinaDorada, conf.marcoRegalo, conf.qrYape, img.floraHeader, img.divisor, img.mono, img.candadoCerrado, img.nube,
+      ...(movil ? [] : [conf.pergamino, conf.carruaje, conf.carruajeTinta, conf.rosa, img.decorIzq, img.decorDer, img.mariposa]),
+    ])
+  }, [movil])
   const [refLienzo, altoLienzo] = useAltoLienzo(visto && movil)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla, movil)

@@ -8,6 +8,7 @@ import '../hero/hero.css'
 import { alfiler, campanitaBoton, centelleo, crecerRaiz, desplegarTendal, polvoDeHada, prendaCuelga, roceTela } from '../hero/sonidos'
 import { vest } from './assets'
 import { FloraQueCrece } from './FloraQueCrece'
+import { predecodificar } from '../predecodificar'
 import './vestimenta.css'
 import { useEnPantalla, usePausaFueraDePantalla, useVisto, type Vuelo } from './animacion'
 import { EVENTO } from '../../datos'
@@ -597,30 +598,20 @@ function PajarosVolando() {
 
 /** Sección "Código de vestimenta": formal, sin rosados, azul marino, beige ni champaña. */
 /**
- * Imágenes de la presentación (se montan al entrar la sección en pantalla): se descargan y decodifican
- * apenas se monta la sección, segundos antes de llegar. Si no, bajaban y se decodificaban en medio del
- * desplazamiento de la sección 1 a la 2, que se entrecortaba (sobre todo en el visor de WhatsApp).
+ * Imágenes de la sección: las de la presentación se montan recién al entrar en pantalla y las nubes son
+ * grandes. Se decodifican por adelantado, apenas se monta la sección (vea predecodificar).
  */
-function usePrecargarPresentacion() {
+function usePrecargarPresentacion(amplio: boolean) {
   useEffect(() => {
-    const enReposo = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200))
-    const r = enReposo(() => {
-      for (const src of [vest.traje, vest.vestidoBlanco, img.floraHeader]) {
-        const i = new Image()
-        i.decoding = 'async'
-        i.src = src
-        void i.decode?.().catch(() => {})
-      }
-    })
-    return () => (window.cancelIdleCallback ?? window.clearTimeout)(r)
-  }, [])
+    predecodificar([vest.traje, vest.vestidoBlanco, img.floraHeader, img.nube, img.divisor, ...(amplio ? [img.decorIzq, img.decorDer, img.mariposa] : [])])
+  }, [amplio])
 }
 
 export function CodigoVestimenta() {
-  usePrecargarPresentacion()
   const [ref, visto] = useVisto<HTMLElement>()
   const { escala, escalaProhibidos, bajar } = useEscala(ref)
   const amplio = useAnchoMinimo(ANCHO_AMPLIO)
+  usePrecargarPresentacion(amplio)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla)
   const [mostrarBoton, setMostrarBoton] = useState(false)

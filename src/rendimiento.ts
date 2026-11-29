@@ -33,7 +33,8 @@ function datosDelDispositivo(): string[] {
     gpu = 'error al consultar'
   }
   const ua = navigator.userAgent
-  const visor = /WhatsApp/i.test(ua) ? 'WhatsApp' : /; wv\)/.test(ua) ? 'WebView (visor de una app)' : /FBAN|FBAV|Instagram/i.test(ua) ? 'Facebook/Instagram' : 'navegador'
+  // El visor de WhatsApp en Android se identifica con "WA4A/<versión>" al final del user agent.
+  const visor = /WhatsApp|WA4A\//i.test(ua) ? 'visor de WhatsApp' : /; wv\)/.test(ua) ? 'WebView (visor de una app)' : /FBAN|FBAV|Instagram/i.test(ua) ? 'Facebook/Instagram' : 'navegador'
   const red = n.connection
   const marcas = n.userAgentData?.brands?.filter((b) => !/not.a.brand/i.test(b.brand)).map((b) => `${b.brand} ${b.version}`).join(', ')
   return [
