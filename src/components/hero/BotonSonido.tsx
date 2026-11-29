@@ -1,13 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { estaSilenciado, silenciar } from './sonidos'
 
 /** Botón flotante para silenciar / reactivar la música y los efectos. */
 export function BotonSonido() {
   const [mudo, setMudo] = useState(estaSilenciado)
 
+  // Gesto secreto: 5 toques seguidos (en menos de 3 s) activan o quitan el panel de rendimiento.
+  const toques = useRef<number[]>([])
   const alternar = () => {
     silenciar(!mudo)
     setMudo(!mudo)
+    const ahora = performance.now()
+    toques.current = [...toques.current.filter((t) => ahora - t < 3000), ahora]
+    if (toques.current.length >= 5) {
+      toques.current = []
+      // Lo atiende src/rendimiento-gesto.ts (por evento: así este botón no lo importa).
+      window.dispatchEvent(new Event('xv:rendimiento'))
+    }
   }
 
   return (

@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { iniciarDiagnostico } from './diagnostico'
+import { iniciarRendimientoSiCorresponde } from './rendimiento-gesto'
 
 iniciarDiagnostico()
-// Diagnóstico de rendimiento (`perf` en el enlace): se descarga aparte, solo si se pide (vea src/rendimiento.ts).
-if (new URLSearchParams(window.location.search).has('perf')) void import('./rendimiento').then((m) => m.iniciarRendimiento())
+// Diagnóstico de rendimiento: con `perf` en el enlace o tras el gesto secreto (5 toques al botón de sonido).
+// El panel se descarga aparte, solo si se pide (vea src/rendimiento-gesto.ts).
+iniciarRendimientoSiCorresponde()
 
 /*
  * Las imágenes aparecen con un fundido al terminar de cargar, en vez de aparecer de golpe a medio

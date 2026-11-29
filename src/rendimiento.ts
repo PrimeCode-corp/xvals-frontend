@@ -1,9 +1,10 @@
 /*
- * Diagnóstico de rendimiento: con `perf` en el enlace (`/i/<código>?perf` o `?i=<código>&perf`) se muestra
+ * Diagnóstico de rendimiento: con `perf` en el enlace (`/i/<código>?perf` o `?i=<código>&perf`) o tras el gesto
+ * secreto (5 toques seguidos al botón de sonido; vea rendimiento-gesto.ts) se muestra
  * un panel con datos del dispositivo (hilos, memoria, GPU, red) y, en vivo, los cuadros por segundo, los
  * cuadros perdidos, las tareas largas y en qué se fue el tiempo de los cuadros lentos. Sirve para ver por qué
  * se entrecorta en un teléfono concreto (p. ej. en el visor de WhatsApp) sin conectarlo a un computador.
- * Se carga aparte (import dinámico en main.tsx): sin `perf` no se descarga.
+ * Se carga aparte (import dinámico): si no se activa, no se descarga.
  * TODO: limitarlo a VITE_DEBUG=true cuando termine el diagnóstico.
  */
 
