@@ -5,6 +5,7 @@ import { EscenaIniciada } from './hero/escena'
 import { CodigoVestimenta } from './vestimenta/CodigoVestimenta'
 import { ConfirmarAsistencia } from './confirmar/ConfirmarAsistencia'
 import { CosturaNubes } from './vestimenta/CosturaNubes'
+import { Footer } from './footer/Footer'
 
 /**
  * Las secciones de abajo se montan cuando el libro ya se abrió y terminó de girar (1.6 s), antes de que
@@ -47,6 +48,7 @@ export default function Secciones({ iniciada = true }: { iniciada?: boolean }) {
             <CodigoVestimenta />
             <CosturaNubes />
             <ConfirmarAsistencia />
+            <Footer />
           </>
         )}
       </div>
