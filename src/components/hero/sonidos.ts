@@ -35,6 +35,8 @@ export function silenciar(valor: boolean) {
 
 /** Volumen general (0–1). */
 const VOLUMEN = 0.55
+/** En el celular todo (música y efectos) sale a este nivel: con el volumen del teléfono alto, su altavoz saturaba. */
+const NIVEL_MOVIL = 0.6
 
 /** Escala pentatónica aguda (Do mayor): suena "mágica" en cualquier combinación. */
 const ESCALA = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02, 3135.96, 3520]
@@ -53,26 +55,24 @@ export function prepararAudio(conBuferes = true): AudioContext | null {
   if (!AC) return null
   ctx = new AC()
 
-  // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → [celular: sin graves] → limitador → altavoces
+  // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → [celular: sin graves y más bajo] → altavoces
+  // (Sin DynamicsCompressor: aplica su propia ganancia de compensación y el resultado sonaba más fuerte.)
   maestro = ctx.createGain()
   maestro.gain.value = silenciado ? 0 : 1
-  // Limitador: cuando la música coincide con los efectos (y su reverb) la suma pasaba de 0 dB y saturaba.
-  const limitador = ctx.createDynamicsCompressor()
-  limitador.threshold.value = -9
-  limitador.knee.value = 6
-  limitador.ratio.value = 12
-  limitador.attack.value = 0.003
-  limitador.release.value = 0.25
-  limitador.connect(ctx.destination)
   if (ES_MOVIL) {
-    // El altavoz de un teléfono no reproduce los graves: solo lo hacen vibrar de más y se distorsiona
-    // con el volumen alto. Se cortan por debajo de ~140 Hz.
-    const sinGraves = ctx.createBiquadFilter()
-    sinGraves.type = 'highpass'
-    sinGraves.frequency.value = 140
-    sinGraves.Q.value = 0.7
-    maestro.connect(sinGraves).connect(limitador)
-  } else maestro.connect(limitador)
+    // El altavoz de un teléfono no reproduce los graves: solo lo hacen vibrar de más y se distorsiona con el
+    // volumen alto. Se cortan por debajo de ~180 Hz (dos filtros: caída más firme) y todo sale más bajo.
+    const corte = () => {
+      const f = ctx!.createBiquadFilter()
+      f.type = 'highpass'
+      f.frequency.value = 180
+      f.Q.value = 0.7
+      return f
+    }
+    const nivel = ctx.createGain()
+    nivel.gain.value = NIVEL_MOVIL
+    maestro.connect(corte()).connect(corte()).connect(nivel).connect(ctx.destination)
+  } else maestro.connect(ctx.destination)
   salida = ctx.createGain()
   salida.gain.value = VOLUMEN
   reverb = ctx.createConvolver()
