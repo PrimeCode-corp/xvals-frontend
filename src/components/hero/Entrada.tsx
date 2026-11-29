@@ -103,10 +103,12 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
         <img src={img.tiara} alt="" aria-hidden="true" className="h-[46px] w-[86px] object-contain animate-[hRise_1s_ease_0.1s_both]" />
         <span className="mt-3 font-cinzel text-[13px] tracking-[5px] text-oro animate-[hRise_1s_ease_0.3s_both]">MIS XV AÑOS</span>
         <span
-          className="-mt-1 font-pinyon text-[clamp(64px,10vw,104px)] leading-[1.15] drop-shadow-[0_2px_3px_rgba(255,255,255,0.9)] animate-[hRise_1.1s_ease_0.5s_both]"
-          style={{ background: 'linear-gradient(100deg, #9E2E58, #B23A64 45%, #9E2E58)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
+          className="font-pinyon text-[clamp(64px,10vw,104px)] leading-[1.15] drop-shadow-[0_2px_3px_rgba(255,255,255,0.9)] animate-[hRise_1.1s_ease_0.5s_both]"
+          // El degradado (background-clip: text) solo se pinta dentro de la caja: las astas altas de Pinyon
+          // (la "l", la "b") y las colas laterales la pasan. Se agranda la caja y se compensa con márgenes.
+          style={{ padding: '0.3em 0.25em 0.1em', margin: 'calc(-0.3em - 4px) -0.25em -0.1em', background: 'linear-gradient(100deg, #9E2E58, #B23A64 45%, #9E2E58)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
         >
-          {QUINCEANERA.nombre}
+          {QUINCEANERA.nombre} {QUINCEANERA.segundoNombre}
         </span>
         <img src={img.divisor} alt="" aria-hidden="true" className="h-[30px] w-[240px] object-contain animate-[hFade_1s_ease_0.8s_both]" />
 

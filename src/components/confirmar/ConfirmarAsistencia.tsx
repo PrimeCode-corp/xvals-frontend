@@ -669,7 +669,7 @@ function Formulario() {
 
   return (
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
-      className="xf-form relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+      className={`xf-form ${respondida ? 'xf-form-hecha' : ''} relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]`}
       // Mismo alto visible que el regalo + "Te esperamos" (simetría): el título queda arriba y los campos se centran en el resto.
       style={{ minHeight: FORM_HASTA - FORM_DESDE, marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
@@ -688,16 +688,16 @@ function Formulario() {
       </div>
 
       {respondida ? (
-        <div role="status" className="my-auto flex flex-col items-center gap-1.5 text-center" style={{ animation: 'fPop .6s ease both' }}>
+        <div role="status" className="xf-hecha my-auto flex flex-col items-center gap-1.5 text-center" style={{ animation: 'fPop .6s ease both' }}>
           {estado === 'enviado' ? (
-            <p className="m-0 font-pinyon text-[30px] leading-none text-[#8E2A55]">{respondida === 'si' ? '¡Gracias por confirmar!' : '¡Gracias por avisarnos!'}</p>
+            <p className="xh-titulo m-0 font-pinyon text-[30px] leading-none text-[#8E2A55]">{respondida === 'si' ? '¡Gracias por confirmar!' : '¡Gracias por avisarnos!'}</p>
           ) : (
             <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="#C2577F" /></svg>
           )}
-          <p className="m-0 font-cormorant text-[23px] leading-tight font-bold text-[#6B2440] italic">
+          <p className="xh-nombre m-0 font-cormorant text-[23px] leading-tight font-bold text-[#6B2440] italic">
             {[inv.nombres, inv.apPaterno, apMaternoEnviado || inv.apMaterno].filter(Boolean).join(' ')}
           </p>
-          <p className="m-0 max-w-[440px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
+          <p className="xh-texto m-0 max-w-[440px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
             {respondida === 'si' ? (
               <>Te esperamos el <b className="text-[#8E2A55]">{EVENTO.diaSemana.toLowerCase()} {EVENTO.dia} de {EVENTO.mes}</b> a las{' '}
                 <b className="text-[#8E2A55]">{EVENTO.hora}</b> en <b className="text-[#8E2A55]">{EVENTO.lugar}</b>.</>
@@ -707,7 +707,7 @@ function Formulario() {
           </p>
           {/* A dónde llegó la confirmación: el mismo medio con el que se verificó, enmascarado */}
           {estado === 'enviado' && verificada && inv.contacto?.[verificada.canal] && (
-            <p className="m-0 max-w-[440px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
+            <p className="xh-nota m-0 max-w-[440px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
               Te enviamos la confirmación a tu {verificada.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
               <b className="whitespace-nowrap text-[#8E2A55] not-italic">
                 {verificada.canal === 'whatsapp' ? `+51 ${inv.contacto.whatsapp}` : inv.contacto.correo}
@@ -739,7 +739,7 @@ function Formulario() {
                 </svg>
                 Ver mis datos
               </button>
-              <span className="font-cormorant text-[14px] text-[#8A5A6E] italic">Por seguridad, te enviaremos un código para verificar que eres tú.</span>
+              <span className="xh-nota font-cormorant text-[14px] text-[#8A5A6E] italic">Por seguridad, te enviaremos un código para verificar que eres tú.</span>
             </div>
           )}
 
@@ -754,7 +754,7 @@ function Formulario() {
                 <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
                 {estado === 'enviando' ? 'Enviando…' : '¡Sí podré asistir!'}
               </button>
-              <span className="max-w-[360px] font-cormorant text-[14px] leading-snug text-[#8A5A6E] italic">
+              <span className="xh-nota max-w-[360px] font-cormorant text-[14px] leading-snug text-[#8A5A6E] italic">
                 {tieneDatos
                   ? 'Te enviaremos un código para verificar que eres tú y usaremos los datos que ya nos diste.'
                   : 'Completa tus datos para confirmar tu asistencia.'}

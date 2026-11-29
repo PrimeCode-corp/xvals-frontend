@@ -20,6 +20,8 @@ const ESPERA_MAXIMA_MS = 20000
  * "Cargando tu invitación…" y la barra. No se puede tocar hasta que esté todo descargado.
  */
 const ESPERA_CARGA_MS = 3000
+/** La pantalla de carga se ve al menos esto (desde que se abre el enlace), aunque todo llegue antes. */
+const CARGA_MINIMA_MS = 1000
 /** Hasta dónde avanza la barra mientras se esperan los datos (lo demás es la descarga de la escena). */
 const PARTE_DATOS = 0.2
 
@@ -64,6 +66,12 @@ function App() {
       ;(window.cancelIdleCallback ?? window.clearTimeout)(r)
     }
   }, [valida])
+  const [cargaMinima, setCargaMinima] = useState(() => performance.now() >= CARGA_MINIMA_MS)
+  useEffect(() => {
+    if (cargaMinima) return
+    const t = window.setTimeout(() => setCargaMinima(true), Math.max(0, CARGA_MINIMA_MS - performance.now()))
+    return () => window.clearTimeout(t)
+  }, [cargaMinima])
   // Carga lenta: pasado ESPERA_CARGA_MS sin datos, la entrada se muestra antes y bloqueada (vea arriba).
   const [adelantada, setAdelantada] = useState(false)
   const [avanceDatos, setAvanceDatos] = useState(0)
@@ -95,7 +103,7 @@ function App() {
     if (entradaVisible) window.__xvTiempos?.marcar('ENTRADA visible')
   }, [entradaVisible])
   // Sin un código válido no se muestra la invitación.
-  if (!css || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
+  if (!css || !cargaMinima || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
 
   return (

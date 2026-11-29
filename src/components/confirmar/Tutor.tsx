@@ -89,8 +89,10 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCancelar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="tutor-titulo" aria-describedby="tutor-texto"
-        className="relative max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-8 pb-7 shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+        className="max-h-[92dvh] w-full max-w-[520px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
         style={{ background: 'linear-gradient(180deg, #FFFBF6, #FFF4F0)', animation: 'fPop .45s cubic-bezier(.2,.9,.3,1.2) both' }}>
+        {/* Adornos dentro del contenedor del alto del contenido (vea ConfirmarEnvio) */}
+        <div className="relative px-10 pt-8 pb-7 max-sm:px-6 max-sm:pt-7 max-sm:pb-6">
         <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
         {esquina('none', 'top-2.5 left-2.5')}
         {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
@@ -153,6 +155,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
           <button type="button" onClick={guardar} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />Guardar autorización</button>
         </div>
       </div>
+    </div>
     </div>,
     document.body,
   )

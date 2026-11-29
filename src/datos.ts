@@ -1,6 +1,8 @@
 /** Datos generales de la fiesta (un solo lugar para cambiarlos). */
 export const QUINCEANERA = {
   nombre: 'Amanda',
+  /** Segundo nombre: la entrada y la página del libro abierto muestran "Amanda Claribel". */
+  segundoNombre: 'Claribel',
   completo: 'Amanda Claribel Luna Guzmán',
 }
 

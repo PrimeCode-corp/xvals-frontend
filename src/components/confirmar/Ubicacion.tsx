@@ -73,7 +73,7 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="ubicacion-titulo"
-        className="relative flex max-h-[96vh] w-full max-w-[720px] flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-9 pt-6 pb-5 text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+        className="relative flex max-h-[96dvh] w-full max-w-[720px] flex-col overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] px-9 pt-6 pb-5 text-center max-sm:px-5 max-sm:pt-5 max-sm:pb-6 shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
         style={{ background: 'linear-gradient(180deg, #FFFBF6, #FFF4F0)', animation: 'fPop .45s cubic-bezier(.2,.9,.3,1.2) both' }}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
         {esquina('none', 'top-2.5 left-2.5')}
@@ -151,7 +151,7 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
 
         {/* Indicaciones, resaltadas al ritmo del recorrido (data-paso lo actualiza el reloj de la animación) */}
         <div ref={lista} data-paso="0" className="mp-pasos">
-          <ol className="mx-auto mt-3 mb-0 grid max-w-[640px] list-none grid-cols-2 gap-x-4 p-0 text-left">
+          <ol className="mx-auto mt-3 mb-0 grid max-w-[640px] list-none grid-cols-2 gap-x-4 p-0 text-left max-sm:grid-cols-1 max-sm:gap-y-1">
             {INDICACIONES.map((t, i) => (
               <li key={i} className="flex items-start gap-2 rounded-[4px] px-2 py-1 font-cormorant text-[15px] leading-snug text-[#7A5566] transition-colors duration-300">
                 <span className="mt-px grid size-5 flex-none place-items-center rounded-full bg-[#F4DCE4] font-cinzel text-[10px] font-bold text-[#9E3561] transition-colors duration-300">{i + 1}</span>
@@ -164,15 +164,17 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
           </p>
         </div>
 
-        <div className="mt-3 flex flex-none flex-wrap items-center justify-center gap-3">
+        {/* En el celular: primero la ruta (con el texto corto, para que quepa) y debajo "Cerrar" */}
+        <div className="mt-3 flex flex-none flex-wrap items-center justify-center gap-3 max-sm:mb-1 max-sm:flex-col-reverse max-sm:gap-2.5">
           <button ref={cerrar} type="button" onClick={onCerrar}
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F]">
             Cerrar
           </button>
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${DESTINO_GPS}`} target="_blank" rel="noopener noreferrer"
-            className="xf-btn h-11! px-6! text-[12px]! no-underline"><Brillo />
+            className="xf-btn h-11! px-6! text-[12px]! no-underline max-sm:px-5!"><Brillo />
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-8-8 18-2-8z" /></svg>
-            Cómo llegar desde mi ubicación
+            <span className="max-sm:hidden">Cómo llegar desde mi ubicación</span>
+            <span className="sm:hidden">Ruta desde mi ubicación</span>
           </a>
         </div>
       </div>

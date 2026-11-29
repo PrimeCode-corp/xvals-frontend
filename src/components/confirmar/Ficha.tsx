@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 
-/** Un renglón de la ficha: «Etiqueta ········· valor». */
+/**
+ * Un renglón de la ficha: «Etiqueta ········· valor». Si el valor no cabe al lado (un correo largo en el
+ * celular), baja entero al renglón siguiente, alineado a la derecha, en vez de partirse.
+ */
 export function Renglon({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex flex-wrap items-baseline gap-x-2">
       <dt className="flex-none font-cormorant text-[16.5px] text-[#8A5A6E] italic">{etiqueta}</dt>
       <span aria-hidden="true" className="min-w-4 flex-1 translate-y-[-3px] border-b-[1.5px] border-dotted border-[#D6B3A0]" />
-      <dd className="m-0 min-w-0 text-right font-cormorant text-[18.5px] font-bold break-words text-[#4A2235]">{valor}</dd>
+      <dd className="m-0 ml-auto max-w-full text-right font-cormorant text-[18.5px] font-bold [overflow-wrap:anywhere] text-[#4A2235]">{valor}</dd>
     </div>
   )
 }

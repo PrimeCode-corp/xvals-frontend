@@ -122,8 +122,11 @@ function Pagina() {
           <img src={img.capitularE} alt="E" className="float-left mt-[0.2cqh] mr-[0.4cqh] h-[6cqh] w-[5.6cqh] drop-shadow-[0_0.2cqh_0.3cqh_rgba(122,46,80,0.2)]" />
           n un reino lleno de rosas y luz de luna, vivía una princesa llamada
         </p>
+        {/* "Amanda / Claribel": un nombre sobre otro, el primero a la izquierda y el segundo a la derecha. Las dos
+            líneas ocupan lo mismo que antes "Amanda" sola (8.6cqh × 1.12), para no empujar el resto de la página.
+            El relleno arriba (compensado con el margen) deja sitio a la "A": el degradado se recorta a la caja. */}
         <h1
-          className="-mt-[0.2cqh] font-pinyon text-[8.6cqh] font-normal leading-[1.12] drop-shadow-[0_0.2cqh_0.25cqh_rgba(255,255,255,0.95)]"
+          className="mx-auto -mt-[2.6cqh] flex w-[31cqh] flex-col px-[2cqh] pt-[2.4cqh] font-pinyon text-[5.6cqh] font-normal leading-[1] drop-shadow-[0_0.2cqh_0.25cqh_rgba(255,255,255,0.95)]"
           style={{
             ...textoBrillo('#9E2E58 0%, #B23A64 26%, #C8913A 40%, #B23A64 54%, #9E2E58 75%, #B23A64 100%'),
             // En el celular el brillo que recorre el nombre no corre: anima background-position, que
@@ -131,7 +134,8 @@ function Pagina() {
             animation: ES_MOVIL ? 'xvRise 1.1s ease 1.7s both' : 'xvRise 1.1s ease 1.7s both, xvShine 7s linear 3s infinite',
           }}
         >
-          {QUINCEANERA.nombre}
+          <span className="self-start">{QUINCEANERA.nombre}</span>
+          <span className="-mt-[1.6cqh] self-end">{QUINCEANERA.segundoNombre}</span>
         </h1>
         <p className="max-w-[40cqh] text-[2.05cqh] italic leading-[1.42] animate-[xvRise_1s_ease_1.9s_both]">
           que está por cumplir quince años y quiere que seas parte de su cuento.

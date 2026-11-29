@@ -219,15 +219,18 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onVolver()}>
       <div role="dialog" aria-modal="true" aria-labelledby="envio-titulo"
-        className="relative max-h-[94vh] w-full max-w-[500px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-8 pb-7 text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+        className="max-h-[94dvh] w-full max-w-[500px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
         style={{ background: 'linear-gradient(180deg, #FFFBF6, #FFF4F0)', animation: 'fPop .45s cubic-bezier(.2,.9,.3,1.2) both' }}>
+        {/* Filete y esquinas van dentro de este contenedor (alto del contenido), no del que se desplaza:
+            si no, al desplazarse quedaban a media altura y los botones parecían salirse de la tarjeta. */}
+        <div className="relative px-10 pt-8 pb-7 max-sm:px-6 max-sm:pt-7 max-sm:pb-6">
         <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
         {esquina('none', 'top-2.5 left-2.5')}
         {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
         {esquina('scaleY(-1)', 'bottom-2.5 left-2.5')}
         {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
 
-        <h3 id="envio-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] font-normal text-[#8E2A55]">
+        <h3 id="envio-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] max-sm:text-[33px] font-normal text-[#8E2A55]">
           {paso === 'datos' ? (asistencia === 'si' ? '¿Confirmas tu asistencia?' : '¿Confirmas tu respuesta?') : 'Verifica que eres tú'}
         </h3>
         <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
@@ -354,11 +357,10 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
             <p className="mx-auto mt-4 mb-0 max-w-[380px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
               ¿Algún dato no es correcto? Escríbenos al <span className="whitespace-nowrap not-italic">{SOPORTE.telefono}</span> y lo corregimos.
             </p>
-            <div className="mt-2">
-              <BotonSoporte alto={34} href={enlaceSoporte(nombre, codigo, `Quiero corregir un dato de mi invitación a los XV años de ${QUINCEANERA.nombre}: `)}>
-                Corregir por WhatsApp
-              </BotonSoporte>
-            </div>
+            <a target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-cormorant text-[17px] font-bold text-[#B23A64] underline underline-offset-3 hover:text-[#8E2A55]"
+              href={enlaceSoporte(nombre, codigo, `Quiero corregir un dato de mi invitación a los XV años de ${QUINCEANERA.nombre}: `)}>
+              Corregir
+            </a>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
               <button type="button" onClick={() => onConfirmar(verificacion.token)} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
@@ -368,6 +370,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
             </div>
           </>
         )}
+        </div>
       </div>
     </div>,
     document.body,

@@ -33,8 +33,6 @@ const DUR_RAIZ = 0.5
  */
 const DEMORA_TENDAL = INICIO_RAIZ + DUR_RAIZ - 0.5
 
-/** Cuándo aparece el botón (s desde que la sección entra en pantalla). */
-const INICIO_BOTON = DEMORA_TENDAL + 2.4
 
 /** Destellos: [posición, tamaño px, duración, retraso]. */
 const DESTELLOS: [CSSProperties, number, string, string][] = [
@@ -70,7 +68,21 @@ const COLORES_NO: GrupoColor[] = [
   { nombre: 'Champaña', tonos: [{ medio: '#d69874', sombra: '#974828', brillo: '#ffe7cc', lentejuelas: true }] },
 ]
 /** Cuándo aparece cada grupo (s desde que se despliega el tendedero). */
-const RETRASO_COLORES = COLORES_NO.map((_, i) => 3.7 + i * 0.22)
+const RETRASO_COLORES = COLORES_NO.map((_, i) => 2.05 + i * 0.14)
+/** Título "Evita estos colores" (s desde que se despliega el tendedero). */
+const TITULO_COLORES = 1.8
+/** Tendedero: cuándo empieza a desplegarse y cuánto tarda (s desde que aparece). */
+const TENDAL_DESDE = 0.3
+const TENDAL_DUR = 1.1
+/** Cuándo cae cada prenda a su gancho (vDrop: 1.3s; queda colgada al 35%, y ahí estalla su destello). */
+const CAIDA_TRAJE = 0.75
+const CAIDA_VESTIDO = 0.95
+const DESTELLO_PRENDA = 0.42
+/**
+ * Cuándo aparece el botón (s desde que la sección entra en pantalla): cuando ya se vio "Evita estos colores",
+ * al terminar de caer la última muestra (vPop dura 0.6s).
+ */
+const INICIO_BOTON = DEMORA_TENDAL + RETRASO_COLORES[RETRASO_COLORES.length - 1] + 0.6 + 0.2
 
 const SOMBRA_PRENDA = 'drop-shadow(0 10px 10px rgba(110,40,70,.18))'
 
@@ -90,14 +102,14 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
     // Antes del tendedero: el título entra con un poco de polvo mágico y la raíz crece en el marco.
     a(0.05, () => polvoDeHada({ dur: 0.8, panDesde: -0.35, panHasta: 0.35 }))
     a(INICIO_RAIZ, () => crecerRaiz({ dur: DUR_RAIZ }))
-    // El tendedero se despliega desde las rosas de los extremos (vGrowL: 1.6s desde 0.6s).
-    en(0.6, () => desplegarTendal({ dur: 1.4 }))
+    // El tendedero se despliega desde las rosas de los extremos (vGrowL).
+    en(TENDAL_DESDE, () => desplegarTendal({ dur: TENDAL_DUR - 0.2 }))
     // El "tic" del gancho suena 0.3s después del roce: lo alineamos con el 35% de vDrop (1.3s).
-    en(1.4 + 0.455 - 0.3, () => prendaCuelga({ pan: -0.2 }))
-    en(1.7 + 0.455 - 0.3, () => prendaCuelga({ pan: 0.15 }))
+    en(CAIDA_TRAJE + 0.455 - 0.3, () => prendaCuelga({ pan: -0.2 }))
+    en(CAIDA_VESTIDO + 0.455 - 0.3, () => prendaCuelga({ pan: 0.15 }))
     // Destello de cada prenda al quedar colgada.
-    en(1.82, () => centelleo({ pan: -0.2 }))
-    en(2.12, () => centelleo({ pan: 0.15 }))
+    en(CAIDA_TRAJE + DESTELLO_PRENDA, () => centelleo({ pan: -0.2 }))
+    en(CAIDA_VESTIDO + DESTELLO_PRENDA, () => centelleo({ pan: 0.15 }))
     RETRASO_COLORES.forEach((retraso, i) => en(retraso + 0.36, () => alfiler({ pan: (i - 1.5) / 4 })))
     a(INICIO_BOTON + 0.2, () => campanitaBoton())
     return () => {
@@ -382,7 +394,7 @@ function Muestra({ c, estilo }: { c: ColorTela; estilo?: CSSProperties }) {
 function ColoresNo() {
   return (
     <div className="absolute inset-x-0 top-[556px] flex flex-col items-center">
-      <p className="m-0 font-pinyon text-[34px] leading-none text-[#8E2A55]" style={{ animation: 'vRise .8s ease 3.4s both' }}>
+      <p className="m-0 font-pinyon text-[34px] leading-none text-[#8E2A55]" style={{ animation: `vRise .7s ease ${TITULO_COLORES}s both` }}>
         Evita estos colores
       </p>
       <ul className="m-0 mt-[14px] flex list-none items-start gap-[30px] p-0">
@@ -534,8 +546,8 @@ function Escenario({ escala, escalaProhibidos, bajar, amplio }: { escala: number
         style={{ animation: 'vRise 1s ease both' }}>
         Código de vestimenta
       </h2>
-      <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="absolute top-[82px] left-[390px] h-[36.4px] w-[260px]" style={{ animation: 'vFade 1s ease .4s both' }} />
-      <p className="absolute inset-x-0 top-[116px] m-0 text-center font-cinzel text-[17px] font-bold tracking-[.42em] text-[#8E2A55]" style={{ animation: 'vFade 1s ease .6s both' }}>{EVENTO.vestimenta.toUpperCase()}</p>
+      <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="absolute top-[82px] left-[390px] h-[36.4px] w-[260px]" style={{ animation: 'vFade .8s ease .25s both' }} />
+      <p className="absolute inset-x-0 top-[116px] m-0 text-center font-cinzel text-[17px] font-bold tracking-[.42em] text-[#8E2A55]" style={{ animation: 'vFade .8s ease .35s both' }}>{EVENTO.vestimenta.toUpperCase()}</p>
 
       {/* Raíz rosada que une el tendedero con la curva del marco (nace detrás de las rosas) */}
       {/* En el celular el marco queda fuera de pantalla: la raíz no se monta */}
@@ -551,14 +563,14 @@ function Tendal({ bajar, ampliar }: { bajar: number; ampliar: number }) {
   return (
     <>
       {/* Guirnalda de rosas de la que cuelgan las prendas */}
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[128px] h-[128.05px] w-[392px]" style={{ animation: 'vGrowL 1.6s cubic-bezier(.3,.7,.2,1) .6s both' }} />
-      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[520px] h-[128.05px] w-[392px]" style={{ transform: 'scaleX(-1)', animation: 'vGrowL 1.6s cubic-bezier(.3,.7,.2,1) .6s both' }} />
+      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[128px] h-[128.05px] w-[392px]" style={{ animation: `vGrowL ${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s both` }} />
+      <img loading="lazy" decoding="async" src={img.floraHeader} alt="" aria-hidden="true" className="absolute top-[130.21px] left-[520px] h-[128.05px] w-[392px]" style={{ transform: 'scaleX(-1)', animation: `vGrowL ${TENDAL_DUR}s cubic-bezier(.3,.7,.2,1) ${TENDAL_DESDE}s both` }} />
 
       {/* Traje y vestido: el punto medio entre el centro de cada uno cae en 520, el eje del título y los colores */}
-      <PrendaColgada src={vest.traje} alt="Traje oscuro de gala (permitido)" left={360.45} w={119.8} h={325.76} giro={417.95} caida={1.4} meceDesde={2.7} pan={-0.2} />
-      <Chispas x={417.95} y={190} retraso={1.82} />
-      <PrendaColgada src={vest.vestidoBlanco} alt="Vestido largo blanco (permitido)" left={504.25} w={230.8} h={327.36} giro={608.3} caida={1.7} meceDesde={3} pan={0.15} />
-      <Chispas x={608.3} y={190} retraso={2.12} />
+      <PrendaColgada src={vest.traje} alt="Traje oscuro de gala (permitido)" left={360.45} w={119.8} h={325.76} giro={417.95} caida={CAIDA_TRAJE} meceDesde={CAIDA_TRAJE + 1.3} pan={-0.2} />
+      <Chispas x={417.95} y={190} retraso={CAIDA_TRAJE + DESTELLO_PRENDA} />
+      <PrendaColgada src={vest.vestidoBlanco} alt="Vestido largo blanco (permitido)" left={504.25} w={230.8} h={327.36} giro={608.3} caida={CAIDA_VESTIDO} meceDesde={CAIDA_VESTIDO + 1.3} pan={0.15} />
+      <Chispas x={608.3} y={190} retraso={CAIDA_VESTIDO + DESTELLO_PRENDA} />
 
 
       {/* Colores prohibidos: centrados verticalmente entre las prendas y el botón (en el celular, más grandes) */}

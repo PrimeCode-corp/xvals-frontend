@@ -139,3 +139,15 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 .xf-movil .xf-input{height:46px;font-size:19px}
 .xf-movil textarea.xf-input{min-height:78px}
 .xf-movil .xf-att-grande span{height:58px;font-size:21px}
+/* Celular, "Asistencia confirmada" / "Respuesta registrada": sin el alto mínimo del formulario (quedaba
+   vacío arriba y abajo) y con las letras más grandes. */
+.xf-movil .xf-form-hecha{min-height:0!important}
+.xf-movil .xf-hecha{margin-block:22px}
+.xf-movil .xh-titulo{font-size:40px}
+.xf-movil .xh-nombre{font-size:29px}
+.xf-movil .xh-texto{font-size:22px}
+.xf-movil .xh-nota{font-size:18.5px}
+.xf-movil .xf-hecha dt{font-size:19.5px}
+.xf-movil .xf-hecha dd{font-size:21px}
+.xf-movil .xf-hecha .xf-btn{height:54px!important;padding:0 30px!important;font-size:14.5px!important}
+.xf-movil .xf-hecha > a,.xf-movil .xf-hecha > button{font-size:13.5px}
