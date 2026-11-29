@@ -5,6 +5,8 @@ import App from './App.tsx'
 import { iniciarDiagnostico } from './diagnostico'
 
 iniciarDiagnostico()
+// Diagnóstico de rendimiento (`perf` en el enlace): se descarga aparte, solo si se pide (vea src/rendimiento.ts).
+if (new URLSearchParams(window.location.search).has('perf')) void import('./rendimiento').then((m) => m.iniciarRendimiento())
 
 /*
  * Las imágenes aparecen con un fundido al terminar de cargar, en vez de aparecer de golpe a medio
