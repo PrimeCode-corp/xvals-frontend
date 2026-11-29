@@ -37,6 +37,10 @@ export function silenciar(valor: boolean) {
 const VOLUMEN = 0.55
 /** En el celular todo (música y efectos) sale a este nivel: con el volumen del teléfono alto, su altavoz saturaba. */
 const NIVEL_MOVIL = 0.4
+/** En el celular los efectos además suenan a esta proporción (respecto a la música): eran lo que más saturaba. */
+const EFECTOS_MOVIL = 0.5
+/** En el celular a los efectos se les quitan los agudos sobre esta frecuencia (Hz): las campanitas llegan a ~19 kHz y un altavoz pequeño los rasga. */
+const AGUDOS_MOVIL = 6500
 
 /** Escala pentatónica aguda (Do mayor): suena "mágica" en cualquier combinación. */
 const ESCALA = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02, 3135.96, 3520]
@@ -55,7 +59,8 @@ export function prepararAudio(conBuferes = true): AudioContext | null {
   if (!AC) return null
   ctx = new AC()
 
-  // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → [celular: sin graves y más bajo] → altavoces
+  // Cadena: sonidos → salida → (seco + reverb) → [celular: sin agudos extremos] → maestro (silencio)
+  //   → [celular: sin graves y más bajo] → altavoces. La música entra directo al maestro.
   // (Sin DynamicsCompressor: aplica su propia ganancia de compensación y el resultado sonaba más fuerte.)
   maestro = ctx.createGain()
   maestro.gain.value = silenciado ? 0 : 1
@@ -74,12 +79,22 @@ export function prepararAudio(conBuferes = true): AudioContext | null {
     maestro.connect(corte()).connect(corte()).connect(nivel).connect(ctx.destination)
   } else maestro.connect(ctx.destination)
   salida = ctx.createGain()
-  salida.gain.value = VOLUMEN
+  salida.gain.value = ES_MOVIL ? VOLUMEN * EFECTOS_MOVIL : VOLUMEN
   reverb = ctx.createConvolver()
   const mojado = ctx.createGain()
   mojado.gain.value = 0.45
-  salida.connect(maestro)
-  salida.connect(reverb).connect(mojado).connect(maestro)
+  // Los efectos (con su reverb) llegan al maestro; en el celular, antes, sin los agudos más altos
+  let efectos: AudioNode = maestro
+  if (ES_MOVIL) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = AGUDOS_MOVIL
+    f.Q.value = 0.7
+    f.connect(maestro)
+    efectos = f
+  }
+  salida.connect(efectos)
+  salida.connect(reverb).connect(mojado).connect(efectos)
 
   // Si la pestaña queda oculta, se pausa todo (incluida la música) y se reanuda al volver.
   document.addEventListener('visibilitychange', () => {

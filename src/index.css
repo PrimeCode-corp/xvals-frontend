@@ -58,7 +58,10 @@
    barra del visor no se oculte ni cambie el tamaño de la página. <html> lleva su propio color para que el
    fondo del body no pase al lienzo (quedaría quieto), y `local` hace que el fondo se mueva con el contenido
    (Chrome lo pinta junto con él: no se repinta al desplazar). Sin rebote: no se encadena con la app.
-   Fuera de @layer: el estilo en línea de index.html (pantalla de carga) también pone el fondo del body. */
+   Fuera de @layer: el estilo en línea de index.html (pantalla de carga) también pone el fondo del body.
+   El body mide 1px menos que la pantalla a propósito: si la llena exacta, Chromium lo asciende a
+   desplazador principal ("implicit root scroller"), se lo informa a la app y la barra se vuelve a ocultar
+   (lo mostró el panel de rendimiento). La franja de 1px es del mismo rosa. */
 html.desplaza-dentro {
   height: 100%;
   overflow: hidden;
@@ -66,7 +69,7 @@ html.desplaza-dentro {
   background: #f0a7be;
 }
 html.desplaza-dentro body {
-  height: 100%;
+  height: calc(100% - 1px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: none;
