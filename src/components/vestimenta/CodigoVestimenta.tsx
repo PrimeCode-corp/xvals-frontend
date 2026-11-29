@@ -180,13 +180,13 @@ const MARIPOSA_MAX = { w: 44, h: 30 }
 const ZONA_IZQ: CSSProperties = {
   left: '1%',
   right: `calc(50% + 432px + ${MARIPOSA_MAX.w}px)`,
-  top: `calc(-0.05 * max(640px, 100svh - 84px) + ${NUBE_ALTO} * min(38vw, 560px))`,
+  top: `calc(-0.05 * max(640px, var(--alto-pantalla) - 84px) + ${NUBE_ALTO} * min(38vw, 560px))`,
   bottom: `calc(${NUBE_ALTO} * min(25vw, 360px) - 5% + ${MARIPOSA_MAX.h}px)`,
 }
 const ZONA_DER: CSSProperties = {
   left: 'calc(50% + 432px)',
   right: `calc(1% + ${MARIPOSA_MAX.w}px)`,
-  top: `calc(-0.06 * max(640px, 100svh - 84px) + ${NUBE_ALTO} * min(36vw, 520px))`,
+  top: `calc(-0.06 * max(640px, var(--alto-pantalla) - 84px) + ${NUBE_ALTO} * min(36vw, 520px))`,
   bottom: `calc(${NUBE_ALTO} * min(24vw, 345px) - 6% + ${MARIPOSA_MAX.h}px)`,
 }
 /** Dos mariposas por lado; recorren toda su zona (keyframes vZona* en vestimenta.css). */
@@ -263,9 +263,9 @@ function Decoracion({ visto, amplio }: { visto: boolean; amplio: boolean }) {
       ))}
       {/* Nubes de arriba (volteadas) */}
       <div className="absolute inset-0 z-1">
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(640px,100svh-84px))] w-[min(38vw,560px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[2%] top-[calc(-0.09*max(640px,100svh-84px))] w-[min(24vw,350px)]" style={{ transform: 'scale(-1,-1)' }} />
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] top-[calc(-0.06*max(640px,100svh-84px))] w-[min(36vw,520px)] opacity-95" style={{ transform: 'scale(-1,-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(640px,var(--alto-pantalla)-84px))] w-[min(38vw,560px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[2%] top-[calc(-0.09*max(640px,var(--alto-pantalla)-84px))] w-[min(24vw,350px)]" style={{ transform: 'scale(-1,-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] top-[calc(-0.06*max(640px,var(--alto-pantalla)-84px))] w-[min(36vw,520px)] opacity-95" style={{ transform: 'scale(-1,-1)' }} />
       </div>
     </div>
   )
@@ -623,7 +623,7 @@ export function CodigoVestimenta() {
 
   return (
     <section ref={ref} id="vestimenta" aria-labelledby="vestimenta-titulo"
-      className="relative h-[max(540px,100svh)] overflow-hidden font-cormorant text-[#6B2B45]">
+      className="relative h-[max(540px,var(--alto-pantalla))] overflow-hidden font-cormorant text-[#6B2B45]">
       <Decoracion visto={visto} amplio={amplio} />
       {/* El contenido se monta al entrar en pantalla, para que sus animaciones arranquen ahí */}
       {visto ? (

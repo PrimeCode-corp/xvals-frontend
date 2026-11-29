@@ -23,8 +23,8 @@ export const img = {
   capitularE: m('capitular-e'),
   castilloArco: f('castillo-arco'),
   castilloPopup: f('castillo-popup'),
-  decorDer: f('decor-der'),
-  decorIzq: f('decor-izq'),
+  decorDer: m('decor-der'),
+  decorIzq: m('decor-izq'),
   destello: f('destello'),
   divisor: f('divisor'),
   enredadera: m('enredadera'),
@@ -58,8 +58,8 @@ export const img = {
   hadaA: [m('hada-a-1'), m('hada-a-2'), m('hada-a-3')],
   hadaB: [m('hada-b-1'), m('hada-b-2'), m('hada-b-3')],
   flores: {
-    esquina: f('flores-esquina'),
-    ramo: f('flores-ramo'),
+    esquina: m('flores-esquina'),
+    ramo: m('flores-ramo'),
     rosa: m('flores-rosa'),
   },
 }

@@ -4,8 +4,11 @@ import './index.css'
 import App from './App.tsx'
 import { iniciarDiagnostico } from './diagnostico'
 import { iniciarRendimientoSiCorresponde } from './rendimiento-gesto'
+import { fijarAltoPantalla } from './components/hero/pantalla'
 
 iniciarDiagnostico()
+// Alto de pantalla fijo (--alto-pantalla): que ocultar la barra del visor de WhatsApp no redibuje todo.
+fijarAltoPantalla()
 // Diagnóstico de rendimiento: tras el gesto secreto (5 toques o clics al botón de sonido).
 // El panel se descarga aparte, solo si se pide (vea src/rendimiento-gesto.ts).
 iniciarRendimientoSiCorresponde()

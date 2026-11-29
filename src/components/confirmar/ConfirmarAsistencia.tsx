@@ -14,6 +14,7 @@ import { enlaceSoporte, telefonoVisible } from './soporte'
 import { EDAD_AUTORIZA, type Tutor } from './tutor-datos'
 import { ModalConfirmarEnvio, ModalPolitica, ModalQrYape, ModalTutor, ModalUbicacion } from './modales'
 import { predecodificar } from '../predecodificar'
+import { altoPantalla as altoDePantalla } from '../hero/pantalla'
 import { precargarModales } from './cargar-modales'
 import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
@@ -168,8 +169,8 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
     const ro = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect
       // En el celular manda el ancho del libro, salvo que formulario y regalo no quepan juntos en la pantalla.
-      // clientHeight es la pantalla con la barra del navegador visible: no cambia al desplazarse.
-      const altoPantalla = document.documentElement.clientHeight
+      // Alto fijo de la pantalla (vea fijarAltoPantalla): no cambia al desplazarse aunque se oculte la barra.
+      const altoPantalla = altoDePantalla()
       const caja = cajaDelLibro(width, altoPantalla)
       setMedida(width < LIMITE_MOVIL
         ? { escala: Math.min(caja.ancho / ANCHO_MOVIL, (altoPantalla - ARRIBA_MOVIL - 10) / ALTO_MOVIL), movil: true }
@@ -268,9 +269,9 @@ function Decoracion({ movil }: { movil: boolean }) {
       )}
       {/* Nubes de arriba (volteadas) */}
       <div className="absolute inset-0 z-1">
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(720px,100svh))] w-[min(25vw,360px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[2%] top-[calc(-0.09*max(720px,100svh))] w-[min(16vw,230px)]" style={{ transform: 'scale(-1,-1)' }} />
-        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] top-[calc(-0.06*max(720px,100svh))] w-[min(24vw,345px)] opacity-95" style={{ transform: 'scale(-1,-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[4%] top-[calc(-0.05*max(720px,var(--alto-pantalla)))] w-[min(25vw,360px)] opacity-95" style={{ transform: 'scaleY(-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -left-[2%] top-[calc(-0.09*max(720px,var(--alto-pantalla)))] w-[min(16vw,230px)]" style={{ transform: 'scale(-1,-1)' }} />
+        <img loading="lazy" decoding="async" src={img.nube} alt="" className="absolute -right-[4%] top-[calc(-0.06*max(720px,var(--alto-pantalla)))] w-[min(24vw,345px)] opacity-95" style={{ transform: 'scale(-1,-1)' }} />
       </div>
     </div>
   )
@@ -1132,7 +1133,7 @@ export function ConfirmarAsistencia() {
 
   return (
     <section ref={ref} id="confirmar" aria-labelledby="confirmar-titulo"
-      className={`relative overflow-hidden font-cormorant text-[#6B2B45] ${movil ? 'min-h-svh' : 'h-[max(720px,100svh)]'}`}>
+      className={`relative overflow-hidden font-cormorant text-[#6B2B45] ${movil ? 'min-h-[var(--alto-pantalla)]' : 'h-[max(720px,var(--alto-pantalla))]'}`}>
       <Decoracion movil={movil} />
       {visto ? (
         <>

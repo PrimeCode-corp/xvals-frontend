@@ -20,3 +20,26 @@ export function useAnchoMinimo(px: number) {
   }, [consulta])
   return useSyncExternalStore(suscribir, () => window.matchMedia(consulta).matches)
 }
+
+/**
+ * Alto de la pantalla, fijo en px (variable CSS `--alto-pantalla`, que las secciones usan en vez de
+ * `100svh`). En el visor de WhatsApp (una WebView) la barra de arriba se oculta al desplazarse y la página
+ * cambia de alto de verdad: con `svh` las tres secciones se recalculaban y se volvían a pintar enteras a
+ * mitad del desplazamiento (cuadros de 200–350 ms). En una pantalla táctil solo se actualiza si cambia el
+ * ancho (al girar el teléfono); tampoco al abrir el teclado. En PC, con cada cambio de tamaño.
+ */
+let altoFijo = window.innerHeight
+export const altoPantalla = () => altoFijo
+export function fijarAltoPantalla() {
+  const raiz = document.documentElement
+  const tactil = window.matchMedia('(pointer: coarse)').matches
+  let ancho = window.innerWidth
+  const aplicar = () => raiz.style.setProperty('--alto-pantalla', `${altoFijo}px`)
+  aplicar()
+  window.addEventListener('resize', () => {
+    if (tactil && window.innerWidth === ancho) return
+    ancho = window.innerWidth
+    altoFijo = window.innerHeight
+    aplicar()
+  })
+}

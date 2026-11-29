@@ -627,7 +627,7 @@ export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean;
     // Sin fondo propio: el patrón del body (index.css) sigue sin cortes en la sección siguiente.
     // Solo recorta en horizontal: la sombra del libro continúa sobre la sección siguiente
     // en vez de cortarse en recto (la decoración se recorta en su propio contenedor).
-    <div ref={pausaHero} className='relative min-h-svh overflow-x-clip font-cormorant text-tinta'>
+    <div ref={pausaHero} className='relative min-h-[var(--alto-pantalla)] overflow-x-clip font-cormorant text-tinta'>
       <SimbolosSvg />
       <BotonSonido />
 
@@ -696,9 +696,9 @@ export function HeroPC({ abierta = false, onLibroAbierto }: { abierta?: boolean;
       </Esquina>
 
       <main
-        // `svh`, no `vh`: en el celular `100vh` incluye la barra del navegador y el botón
-        // (anclado al fondo) quedaba debajo de ella.
-        className='relative h-[max(540px,calc(100svh-var(--alto-header)))]'
+        // El alto fijo de la pantalla (vea fijarAltoPantalla), no `vh`: en el celular `100vh` incluye la barra
+        // del navegador y el botón (anclado al fondo) quedaba debajo de ella.
+        className='relative h-[max(540px,calc(var(--alto-pantalla)-var(--alto-header)))]'
         style={
           {
             containerType: 'size',

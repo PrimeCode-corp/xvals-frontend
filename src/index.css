@@ -18,6 +18,8 @@
   /* Marca de que esta hoja ya se aplicó (vea src/css.ts). */
   :root {
     --xv-css: 1;
+    /* Alto de la pantalla; main.tsx lo fija en px (vea fijarAltoPantalla en hero/pantalla.ts). */
+    --alto-pantalla: 100svh;
   }
   /* Mismo fondo que el hero: es lo que se ve a través del velo de entrada. Sin background-attachment: fixed
      (en el celular se repintaba en cada cuadro del scroll, iba desfasado y dejaba franjas blancas) y con
