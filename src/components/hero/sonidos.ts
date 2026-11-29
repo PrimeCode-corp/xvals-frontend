@@ -7,6 +7,7 @@
  * ve la entrada: así el toque solo reanuda el audio y no se traba la escena que arranca con él.
  * Antes del toque, o si el navegador no tiene Web Audio, todas las funciones son mudas.
  */
+import { ES_MOVIL } from './pantalla'
 
 let ctx: AudioContext | null = null
 let salida: GainNode | null = null
@@ -52,10 +53,26 @@ export function prepararAudio(conBuferes = true): AudioContext | null {
   if (!AC) return null
   ctx = new AC()
 
-  // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → altavoces
+  // Cadena: sonidos → salida → (seco + reverb) → maestro (silencio) → [celular: sin graves] → limitador → altavoces
   maestro = ctx.createGain()
   maestro.gain.value = silenciado ? 0 : 1
-  maestro.connect(ctx.destination)
+  // Limitador: cuando la música coincide con los efectos (y su reverb) la suma pasaba de 0 dB y saturaba.
+  const limitador = ctx.createDynamicsCompressor()
+  limitador.threshold.value = -9
+  limitador.knee.value = 6
+  limitador.ratio.value = 12
+  limitador.attack.value = 0.003
+  limitador.release.value = 0.25
+  limitador.connect(ctx.destination)
+  if (ES_MOVIL) {
+    // El altavoz de un teléfono no reproduce los graves: solo lo hacen vibrar de más y se distorsiona
+    // con el volumen alto. Se cortan por debajo de ~140 Hz.
+    const sinGraves = ctx.createBiquadFilter()
+    sinGraves.type = 'highpass'
+    sinGraves.frequency.value = 140
+    sinGraves.Q.value = 0.7
+    maestro.connect(sinGraves).connect(limitador)
+  } else maestro.connect(limitador)
   salida = ctx.createGain()
   salida.gain.value = VOLUMEN
   reverb = ctx.createConvolver()

@@ -31,6 +31,9 @@ const DESTELLOS: [left: string, top: string, size: number, dur: string, delay: s
   ['76%', '68%', 18, '2.8s', '0.4s'], ['40%', '80%', 10, '3.2s', '1s'], ['60%', '14%', 10, '2.2s', '1.8s'],
 ]
 
+/** Halo claro detrás de las letras: se leen sobre las rayas de la tela. */
+const HALO = '[text-shadow:0_0_6px_rgba(255,248,250,0.95),0_1px_1px_rgba(255,255,255,0.9)]'
+
 /**
  * Velo de tul "Toca para abrir tu invitación". Es el gesto que habilita el sonido;
  * al tocarlo se desvanece rápido mientras la escena arranca detrás.
@@ -51,6 +54,8 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
   const [oculta, setOculta] = useState(false)
   const saliendo = tocada && lista
   const preparando = tocada && !lista
+  /** Invita a tocar: el sello late y brilla (no mientras carga ni después del toque). */
+  const invita = !tocada && !bloqueada
   // Si tuvo que esperar, el velo se va diciendo "Preparando…" (no vuelve a "Toca para abrir").
   const [espero, setEspero] = useState(false)
 
@@ -60,6 +65,18 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
     const t = window.setTimeout(() => setOculta(true), sinMovimiento ? 0 : SALIDA_MS)
     return () => window.clearTimeout(t)
   }, [saliendo])
+
+  // Mientras el velo está en pantalla la página no se desplaza (las secciones ya están montadas detrás):
+  // se bloquea el scroll y, en el celular, el arrastre sobre el velo (touch-none). Se libera al quitarlo.
+  useEffect(() => {
+    if (oculta) return
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
+    return () => {
+      document.body.style.overflow = antes
+    }
+  }, [oculta])
 
   if (oculta) return null
 
@@ -76,7 +93,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
       onClick={entrar}
       aria-label={bloqueada ? 'Cargando la invitación' : preparando ? 'Preparando la invitación' : 'Abrir la invitación'}
       aria-busy={preparando || bloqueada}
-      className={`fixed inset-0 z-50 ${preparando || bloqueada ? 'cursor-progress' : 'cursor-pointer'} overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta`}
+      className={`fixed inset-0 z-50 touch-none overscroll-none ${preparando || bloqueada ? 'cursor-progress' : 'cursor-pointer'} overflow-hidden border-none bg-transparent p-0 font-cormorant text-tinta`}
       style={{
         pointerEvents: tocada ? 'none' : 'auto',
         animation: saliendo ? `telaSale ${SALIDA_MS}ms cubic-bezier(0.4, 0, 0.2, 1) both` : 'none',
@@ -101,7 +118,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
         ))}
 
         <img src={img.tiara} alt="" aria-hidden="true" className="h-[46px] w-[86px] object-contain animate-[hRise_1s_ease_0.1s_both]" />
-        <span className="mt-3 font-cinzel text-[13px] tracking-[5px] text-oro animate-[hRise_1s_ease_0.3s_both]">MIS XV AÑOS</span>
+        <span className={`mt-3 font-cinzel text-[14px] font-bold tracking-[5px] text-[#7A4A0C] ${HALO} animate-[hRise_1s_ease_0.3s_both]`}>MIS XV AÑOS</span>
         <span
           className="font-pinyon text-[clamp(64px,10vw,104px)] leading-[1.15] drop-shadow-[0_2px_3px_rgba(255,255,255,0.9)] animate-[hRise_1.1s_ease_0.5s_both]"
           // El degradado (background-clip: text) solo se pinta dentro de la caja: las astas altas de Pinyon
@@ -115,26 +132,40 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
         {/* Invitado */}
         {invitado && (
           <span className="mt-5 flex flex-col items-center animate-[hRise_1s_ease_0.9s_both]">
-            <span className="font-cinzel text-[11px] tracking-[3.5px] text-oro">CON CARIÑO PARA</span>
+            <span className={`font-cinzel text-[12px] font-bold tracking-[3.5px] text-[#7A4A0C] ${HALO}`}>CON CARIÑO PARA</span>
             <span className="mt-1 text-[clamp(24px,2.6vw,32px)] font-semibold italic leading-tight text-frambuesa drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">
               {invitado}
             </span>
           </span>
         )}
 
-        {/* Sello */}
-        <span className="mt-7 grid size-[92px] place-items-center rounded-full animate-[hRise_1s_ease_1s_both]"
-          style={{
-            background: 'radial-gradient(circle at 35% 30%, #D9668C, #9E2E58 60%, #7A1E3F)',
-            boxShadow: '0 8px 20px rgba(122, 33, 70, 0.35), inset 0 0 0 3px rgba(246, 222, 150, 0.55), inset 0 0 0 7px rgba(255, 255, 255, 0.12)',
-          }}>
-          <span className={`grid size-full place-items-center ${preparando ? '' : 'animate-[hPulse_2.6s_ease-in-out_2s_infinite]'}`}>
-            <img src={img.mono} alt="" aria-hidden="true" className="h-[48px] w-[46px] brightness-[1.15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]" />
+        {/* Sello con la gema. Mientras invita a tocar, late (doble, como un corazón) y a cada latido salen
+            ondas doradas; detrás respira un aura y un destello cruza la gema. Solo transform/opacity. */}
+        <span className="relative mt-7 grid size-[92px] place-items-center animate-[hRise_1s_ease_1s_both]">
+          {invita && (
+            <>
+              <span aria-hidden="true" className="absolute -inset-5 rounded-full"
+                style={{ background: 'radial-gradient(circle, rgba(255,236,170,.85) 0%, rgba(240,160,190,.45) 42%, transparent 70%)', animation: 'xvAura 2.4s ease-in-out 1.6s infinite both' }} />
+              <span aria-hidden="true" className="absolute inset-0 rounded-full border-[2.5px] border-[#F3D27A]" style={{ animation: 'xvOnda 2.4s ease-out 1.6s infinite both' }} />
+              <span aria-hidden="true" className="absolute inset-0 rounded-full border-2 border-[#F2B8CB]" style={{ animation: 'xvOnda 2.4s ease-out 1.88s infinite both' }} />
+            </>
+          )}
+          <span className="relative grid size-full place-items-center overflow-hidden rounded-full"
+            style={{
+              background: 'radial-gradient(circle at 35% 30%, #E0729A, #A8325F 58%, #7A1E3F)',
+              boxShadow: '0 8px 22px rgba(122, 33, 70, 0.45), 0 0 0 2px rgba(246, 222, 150, 0.9), inset 0 0 0 3px rgba(246, 222, 150, 0.55), inset 0 0 0 7px rgba(255, 255, 255, 0.14)',
+              animation: invita ? 'xvLatido 2.4s ease-in-out 1.6s infinite' : undefined,
+            }}>
+            <img src={img.mono} alt="" aria-hidden="true" className="relative h-[50px] w-[48px] brightness-[1.2] drop-shadow-[0_0_6px_rgba(255,230,160,0.95)]" />
+            {invita && (
+              <span aria-hidden="true" className="pointer-events-none absolute -inset-y-2 -left-1/2 w-1/2"
+                style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent)', animation: 'xvDestelloGema 3.6s ease-in-out 2.2s infinite both' }} />
+            )}
           </span>
         </span>
 
         {/* Aparece a los 1.4 s; si se toca antes y hay que esperar, el "preparando" se ve enseguida. */}
-        <span className="mt-6 flex flex-col items-center font-cinzel text-[13px] tracking-[3px] text-[#7A2E50] animate-[hFade_1s_ease_1.4s_both]"
+        <span className={`mt-6 flex flex-col items-center font-cinzel text-[14px] font-bold tracking-[3px] text-[#5E1733] ${HALO} animate-[hFade_1s_ease_1.4s_both]`}
           style={preparando ? { animation: 'none' } : bloqueada ? { animation: 'hFade .6s ease .3s both' } : undefined} aria-live="polite">
           {bloqueada ? (
             <span key="cargando" className="flex flex-col items-center gap-2.5">
@@ -152,7 +183,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
             </span>
           )}
         </span>
-        <span className="mt-2 text-[14px] italic text-[#8E4A68] animate-[hFade_1s_ease_1.6s_both]">Sube el volumen para vivir la magia</span>
+        <span className={`mt-2 text-[16px] font-semibold italic text-[#6B2B45] ${HALO} animate-[hFade_1s_ease_1.6s_both]`}>Sube el volumen para vivir la magia</span>
       </div>
     </button>
   )

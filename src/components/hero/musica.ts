@@ -11,12 +11,14 @@
  */
 import cancion from '../../assets/audio/musica-fondo.mp3';
 import { audioMaestro } from './sonidos';
+import { ES_MOVIL } from './pantalla';
 
 /** Segundos de margen a cada lado del bucle en el archivo. */
 const MARGEN = 0.5;
 /** Duración exacta del bucle: 530 846 muestras a 44.1 kHz. */
 const BUCLE = 530846 / 44100;
-const VOLUMEN_MUSICA = 0.8;
+/** En el celular, más baja: con el volumen del teléfono alto, su altavoz saturaba. */
+const VOLUMEN_MUSICA = ES_MOVIL ? 0.5 : 0.8;
 const FUNDIDO_ENTRADA = 0; // s
 /** Del llamado a `iniciarMusica()` al primer sonido. */
 export const ADELANTO_MUSICA = 0; // s

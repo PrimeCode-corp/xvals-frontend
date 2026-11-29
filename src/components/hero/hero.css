@@ -65,6 +65,21 @@
 @keyframes xvSwirl{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
 @keyframes xvPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 @keyframes xvHint{0%,100%{opacity:.7}50%{opacity:1}}
+/* Botón "Confirmar asistencia": con relieve (borde inferior oscuro) para que se lea como botón; al pasar el
+   cursor se eleva, se ilumina y la flecha rebota; al presionarlo se hunde. */
+.xc-boton{position:relative;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease;box-shadow:0 4px 0 #7A1E3F,0 10px 20px rgba(158,46,88,.36),0 0 0 3.5px rgba(255,255,255,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+.xc-boton:hover{transform:translateY(-2px);box-shadow:0 6px 0 #7A1E3F,0 16px 28px rgba(158,46,88,.45),0 0 0 4.5px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.6)}
+.xc-boton:active{transform:translateY(3px);box-shadow:0 1px 0 #7A1E3F,0 4px 10px rgba(158,46,88,.3),0 0 0 3.5px rgba(255,255,255,.5),inset 0 1px 0 rgba(255,255,255,.4)}
+.xc-boton:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.xc-luz{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(255,255,255,.16);opacity:0;transition:opacity .18s ease;pointer-events:none}
+.xc-boton:hover .xc-luz{opacity:1}
+.xc-boton:hover .xc-flecha{animation:xcFlecha .8s ease-in-out infinite}
+@keyframes xcFlecha{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+/* Sello de la entrada: latido doble, ondas que salen de él, aura que respira y destello que cruza la gema. */
+@keyframes xvLatido{0%,46%,100%{transform:scale(1)}12%{transform:scale(1.1)}22%{transform:scale(1)}32%{transform:scale(1.06)}}
+@keyframes xvOnda{0%{opacity:0;transform:scale(1)}10%{opacity:.9}60%,100%{opacity:0;transform:scale(1.75)}}
+@keyframes xvAura{0%,100%{opacity:.35;transform:scale(.85)}15%{opacity:1;transform:scale(1.05)}55%{opacity:.5;transform:scale(.92)}}
+@keyframes xvDestelloGema{0%,55%{transform:translateX(0) skewX(-18deg)}85%,100%{transform:translateX(400%) skewX(-18deg)}}
 @keyframes xvDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(1.4cqh,-1.2cqh)}}
 @keyframes xvBob{from{transform:translateY(0)}to{transform:translateY(-.8cqh)}}
 @keyframes xvFlapL{0%{transform:rotateY(0deg)}100%{transform:rotateY(70deg)}}
