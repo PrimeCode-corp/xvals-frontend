@@ -5,8 +5,11 @@ import App from './App.tsx'
 import { iniciarDiagnostico } from './diagnostico'
 import { iniciarRendimientoSiCorresponde } from './rendimiento-gesto'
 import { fijarAltoPantalla } from './components/hero/pantalla'
+import { prepararDesplazamiento } from './desplazamiento'
 
 iniciarDiagnostico()
+// En el visor de WhatsApp y otros, se desplaza el <body> (vea src/desplazamiento.ts).
+prepararDesplazamiento()
 // Alto de pantalla fijo (--alto-pantalla): que ocultar la barra del visor de WhatsApp no redibuje todo.
 fijarAltoPantalla()
 // Diagnóstico de rendimiento: tras el gesto secreto (5 toques o clics al botón de sonido).

@@ -203,7 +203,7 @@ export function polvoDeHada({ retraso = 0, dur = 1.2, panDesde = -0.7, panHasta 
   const n = 16
   for (let i = 0; i < n; i++) {
     const avance = i / (n - 1)
-    const t = t0 + avance * dur + (Math.random() - 0.5) * 0.05
+    const t = Math.max(0, t0 + avance * dur + (Math.random() - 0.5) * 0.05)
     const tramo = Math.floor(avance * (ESCALA.length - 4))
     const freq = ESCALA[tramo + Math.floor(Math.random() * 4)]
     campana(t, freq, { dur: 0.9, vol: 0.05 + Math.random() * 0.03, pan: panDesde + (panHasta - panDesde) * avance })

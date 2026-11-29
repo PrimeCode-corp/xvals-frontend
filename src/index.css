@@ -53,3 +53,22 @@
 [data-pausa] *::after {
   animation-play-state: paused !important;
 }
+
+/* Visores dentro de apps (vea src/desplazamiento.ts): se desplaza el <body>, no el documento, para que la
+   barra del visor no se oculte ni cambie el tamaño de la página. <html> lleva su propio color para que el
+   fondo del body no pase al lienzo (quedaría quieto), y `local` hace que el fondo se mueva con el contenido
+   (Chrome lo pinta junto con él: no se repinta al desplazar). Sin rebote: no se encadena con la app.
+   Fuera de @layer: el estilo en línea de index.html (pantalla de carga) también pone el fondo del body. */
+html.desplaza-dentro {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #f0a7be;
+}
+html.desplaza-dentro body {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  background-attachment: local, local, local;
+}

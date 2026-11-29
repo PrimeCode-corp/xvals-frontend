@@ -3,6 +3,7 @@ import { img } from './assets'
 import { Destello, SimbolosSvg } from './Decor'
 import './hero.css'
 import { QUINCEANERA } from '../../datos'
+import { irAPosicion } from '../../desplazamiento'
 
 /** Salida rápida del velo; la escena arranca detrás desde el clic. */
 const SALIDA_MS = 100
@@ -72,7 +73,7 @@ export function Entrada({ invitado, onEntrar, lista = true, progreso = 1, bloque
     if (oculta) return
     const antes = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    window.scrollTo(0, 0)
+    irAPosicion(0)
     return () => {
       document.body.style.overflow = antes
     }

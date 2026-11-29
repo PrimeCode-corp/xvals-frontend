@@ -1,3 +1,5 @@
+import { irAPosicion, posicionScroll } from '../../desplazamiento'
+
 const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 /** Pide montar ya las secciones de abajo (Secciones las monta un poco después de abrirse el libro). */
@@ -24,7 +26,7 @@ export function desplazarA(id: string, duracion = 1200, intentos = 60): boolean 
     requestAnimationFrame(() => desplazarA(id, duracion, intentos - 1))
     return true
   }
-  const destino = () => el.getBoundingClientRect().top + window.scrollY
+  const destino = () => el.getBoundingClientRect().top + posicionScroll()
   let interrumpido = false
   const interrumpir = () => {
     interrumpido = true
@@ -35,7 +37,7 @@ export function desplazarA(id: string, duracion = 1200, intentos = 60): boolean 
   const corregir = () => {
     if (interrumpido) return
     const falta = el.getBoundingClientRect().top
-    if (Math.abs(falta) > 1) window.scrollTo(0, window.scrollY + falta)
+    if (Math.abs(falta) > 1) irAPosicion(posicionScroll() + falta)
   }
   const terminar = () => {
     corregir()
@@ -47,16 +49,16 @@ export function desplazarA(id: string, duracion = 1200, intentos = 60): boolean 
   }
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    window.scrollTo(0, destino())
+    irAPosicion(destino())
     terminar()
     return true
   }
-  const desde = window.scrollY
+  const desde = posicionScroll()
   const t0 = performance.now()
   const paso = (ahora: number) => {
     if (interrumpido) return
     const p = Math.min(1, (ahora - t0) / duracion)
-    window.scrollTo(0, desde + (destino() - desde) * suave(p))
+    irAPosicion(desde + (destino() - desde) * suave(p))
     if (p < 1) requestAnimationFrame(paso)
     else terminar()
   }

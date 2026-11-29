@@ -7,6 +7,8 @@
  * TODO: limitarlo a VITE_DEBUG=true cuando termine el diagnóstico.
  */
 
+import { alDesplazar, DESPLAZA_DENTRO, posicionScroll } from './desplazamiento'
+
 const SALTO = String.fromCharCode(10)
 /** Un cuadro más largo que esto ya se nota (a 60 Hz cada cuadro dura ~16.7 ms). */
 const CUADRO_LENTO_MS = 34
@@ -52,6 +54,7 @@ function datosDelDispositivo(): string[] {
     `GPU: ${gpu}`,
     `red: ${red ? `${red.effectiveType ?? '?'} · ${red.downlink ?? '?'} Mb/s · latencia ${red.rtt ?? '?'} ms${red.saveData ? ' · ahorro de datos' : ''}` : 'sin datos'}`,
     `movimiento reducido: ${matchMedia('(prefers-reduced-motion: reduce)').matches ? 'sí' : 'no'} · táctil: ${matchMedia('(pointer: coarse)').matches ? 'sí' : 'no'}`,
+    `desplazamiento: ${DESPLAZA_DENTRO ? 'dentro del body (la barra del visor no se oculta)' : 'del documento'}`,
     `UA: ${ua}`,
   ]
 }
@@ -68,7 +71,7 @@ export function iniciarRendimiento() {
     sucesos.push(`${seg(t)}s ${texto}`)
     if (sucesos.length > MAX_SUCESOS) sucesos.shift()
   }
-  const y = () => Math.round(scrollY)
+  const y = () => Math.round(posicionScroll())
 
   // Cambios de tamaño de la ventana (y de la vista visible, que en el celular puede cambiar sola)
   let ultimoTamano = -1e9
@@ -77,7 +80,7 @@ export function iniciarRendimiento() {
     ultimoTamano = performance.now()
     const nuevo = `${innerWidth}×${innerHeight}`
     if (nuevo === tamano) return
-    anotar(`TAMAÑO ${tamano} → ${nuevo} · scroll ${y()} · --alto-pantalla ${getComputedStyle(document.documentElement).getPropertyValue('--alto-pantalla').trim()}`)
+    anotar(`TAMAÑO ${tamano} → ${nuevo} · scroll ${y()}`)
     tamano = nuevo
   })
   let altoVisible = Math.round(visualViewport?.height ?? 0)
@@ -92,7 +95,7 @@ export function iniciarRendimiento() {
   let desplazandoDesde = -1
   let desdeY = 0
   let finScroll = 0
-  addEventListener('scroll', () => {
+  alDesplazar(() => {
     if (desplazandoDesde < 0) {
       desplazandoDesde = performance.now()
       desdeY = y()
@@ -102,7 +105,7 @@ export function iniciarRendimiento() {
       anotar(`desplazamiento ${desdeY} → ${y()} (${Math.round(performance.now() - desplazandoDesde - 150)} ms)`, desplazandoDesde)
       desplazandoDesde = -1
     }, 150)
-  }, { passive: true })
+  })
 
   // Secciones que entran o salen de la vista (se buscan cada segundo: se montan más tarde)
   const vigiladas = new WeakSet<Element>()
@@ -130,7 +133,16 @@ export function iniciarRendimiento() {
   let ultimoScroll = -1e9
   let enVentana = { cuadros: 0, lentos: 0, peor: 0 }
   const total = { cuadros: 0, lentos: 0, peor: 0, lentosScroll: 0, cuadrosScroll: 0, peorScroll: 0 }
-  addEventListener('scroll', () => { ultimoScroll = performance.now() }, { passive: true })
+  alDesplazar(() => { ultimoScroll = performance.now() })
+
+  // Animaciones que se pausan o reanudan por estar fuera de pantalla (data-pausa): reanudar el hero es caro
+  new MutationObserver((cambios) => {
+    for (const c of cambios) {
+      const el = c.target as HTMLElement
+      const nombre = el.closest('section')?.id || (el.closest('main, [class*="min-h-"]') ? 'hero' : el.tagName.toLowerCase())
+      anotar(`${el.hasAttribute('data-pausa') ? 'pausa' : 'reanuda'}: ${nombre} · scroll ${y()}`)
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['data-pausa'], subtree: true })
   const cuadro = (t: number) => {
     const d = t - ultimo
     ultimo = t
@@ -157,7 +169,14 @@ export function iniciarRendimiento() {
   const cuadrosLargos: CuadroLargo[] = []
   try {
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) { tareas.n++; tareas.ms += e.duration }
+      for (const e of l.getEntries()) {
+        tareas.n++
+        tareas.ms += e.duration
+        if (e.duration >= CUADRO_ANOTADO_MS) {
+          const a = (e as PerformanceEntry & { attribution?: { containerType?: string; containerName?: string }[] }).attribution?.[0]
+          anotar(`  tarea larga ${Math.round(e.duration)} ms (${e.name}${a?.containerType ? ` · ${a.containerType} ${a.containerName ?? ''}` : ''})`, e.startTime)
+        }
+      }
     }).observe({ type: 'longtask', buffered: true })
   } catch { /* no disponible */ }
   let hayLoaf = false

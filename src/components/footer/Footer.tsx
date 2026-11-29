@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { imagenes } from '../imagenes';
 import { desplazarA } from '../hero/desplazar';
+import { irAPosicion } from '../../desplazamiento';
 
 /**
  * Logo de XVals para fondo ciruela (letras crema y corona dorada), sacado de la lámina de marca de public/
@@ -98,7 +99,7 @@ function ASeccion({ id, children }: { id?: string; children: ReactNode }) {
   const ir = (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     if (id) desplazarA(id);
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    else irAPosicion(0, 'smooth');
   };
   return (
     <a href={id ? `#${id}` : '#'} onClick={ir} className={ENLACE}>
