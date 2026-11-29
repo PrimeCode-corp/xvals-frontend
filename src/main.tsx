@@ -6,7 +6,7 @@ import { iniciarDiagnostico } from './diagnostico'
 import { iniciarRendimientoSiCorresponde } from './rendimiento-gesto'
 
 iniciarDiagnostico()
-// Diagnóstico de rendimiento: con `perf` en el enlace o tras el gesto secreto (5 toques al botón de sonido).
+// Diagnóstico de rendimiento: tras el gesto secreto (5 toques o clics al botón de sonido).
 // El panel se descarga aparte, solo si se pide (vea src/rendimiento-gesto.ts).
 iniciarRendimientoSiCorresponde()
 

@@ -1,6 +1,6 @@
 /*
- * Activación del panel de rendimiento (src/rendimiento.ts) sin tocar el enlace: `perf` en la URL, o el gesto
- * secreto (5 toques seguidos al botón de sonido), que queda guardado en este navegador hasta repetirlo.
+ * Activación del panel de rendimiento (src/rendimiento.ts) con el gesto secreto: 5 toques (o clics) seguidos
+ * al botón de sonido, en celular o en PC. Queda guardado en este navegador hasta repetir el gesto.
  * Archivo aparte y mínimo: el panel en sí se descarga solo cuando se activa.
  */
 const CLAVE = 'xv-perf'
@@ -16,9 +16,9 @@ function mostrar() {
   void import('./rendimiento').then((m) => m.iniciarRendimiento())
 }
 
-/** Al cargar: muestra el panel si el enlace trae `perf` o si se activó antes con el gesto. */
+/** Al cargar: muestra el panel si se activó antes con el gesto. */
 export function iniciarRendimientoSiCorresponde() {
-  if (new URLSearchParams(window.location.search).has('perf') || guardado()) mostrar()
+  if (guardado()) mostrar()
   // El botón de sonido avisa con este evento tras los 5 toques.
   window.addEventListener('xv:rendimiento', alternarRendimiento)
 }
