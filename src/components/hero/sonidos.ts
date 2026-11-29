@@ -36,7 +36,7 @@ export function silenciar(valor: boolean) {
 /** Volumen general (0–1). */
 const VOLUMEN = 0.55
 /** En el celular todo (música y efectos) sale a este nivel: con el volumen del teléfono alto, su altavoz saturaba. */
-const NIVEL_MOVIL = 0.6
+const NIVEL_MOVIL = 0.4
 
 /** Escala pentatónica aguda (Do mayor): suena "mágica" en cualquier combinación. */
 const ESCALA = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02, 3135.96, 3520]
@@ -61,11 +61,11 @@ export function prepararAudio(conBuferes = true): AudioContext | null {
   maestro.gain.value = silenciado ? 0 : 1
   if (ES_MOVIL) {
     // El altavoz de un teléfono no reproduce los graves: solo lo hacen vibrar de más y se distorsiona con el
-    // volumen alto. Se cortan por debajo de ~180 Hz (dos filtros: caída más firme) y todo sale más bajo.
+    // volumen alto. Se cortan por debajo de ~220 Hz (dos filtros: caída más firme) y todo sale más bajo.
     const corte = () => {
       const f = ctx!.createBiquadFilter()
       f.type = 'highpass'
-      f.frequency.value = 180
+      f.frequency.value = 220
       f.Q.value = 0.7
       return f
     }
