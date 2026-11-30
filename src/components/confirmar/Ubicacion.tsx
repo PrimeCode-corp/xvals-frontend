@@ -64,13 +64,13 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
   }, [])
 
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute z-2 size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute z-2 size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
   const minutosPie = Math.max(1, Math.round(DISTANCIA_M / 80))
   const metros = Math.round(DISTANCIA_M / 50) * 50
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="ubicacion-titulo"
         className="relative flex max-h-[96dvh] w-full max-w-[720px] flex-col overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] px-9 pt-6 pb-5 text-center max-sm:px-5 max-sm:pt-5 max-sm:pb-6 shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"

@@ -20,11 +20,11 @@ export function ModalQrYape({ onCerrar }: { onCerrar: () => void }) {
   }, [onCerrar])
 
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="qr-titulo"
         className="relative flex max-h-[96vh] w-full max-w-[440px] flex-col items-center rounded-[8px] border-[1.5px] border-[#E7B7C7] px-9 pt-6 pb-6 text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"

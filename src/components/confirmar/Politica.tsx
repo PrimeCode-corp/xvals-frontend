@@ -55,11 +55,11 @@ export function ModalPolitica({ onCerrar }: { onCerrar: () => void }) {
   }, [onCerrar])
 
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute z-1 size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute z-1 size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="politica-titulo"
         className="relative flex max-h-[min(86vh,780px)] w-full max-w-[640px] flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
@@ -140,7 +140,7 @@ export function ModalPolitica({ onCerrar }: { onCerrar: () => void }) {
           <p className="mt-5 mb-1 text-center text-[14px] text-[#8A5A6E] italic">Última actualización: {ACTUALIZADA}</p>
         </div>
 
-        <footer className="flex-none border-t border-[rgba(201,138,162,0.35)] px-12 pt-3 pb-7 text-center">
+        <footer className="flex-none border-t border-[rgba(201,138,162,0.35)] px-12 pt-3 pb-7 text-center max-sm:px-6 max-sm:pb-6">
           <button ref={cerrar} type="button" onClick={onCerrar} className="xf-btn h-11! px-7! text-[12px]!"><Brillo />Entendido</button>
         </footer>
       </div>

@@ -393,20 +393,20 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConf
   }, [onVolver])
 
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onVolver()}>
       <div role="dialog" aria-modal="true" aria-labelledby="no-asistire-titulo" aria-describedby="no-asistire-texto"
-        className="relative w-full max-w-[460px] rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-8 pb-7 text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
+        className="relative w-full max-w-[460px] rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-8 pb-7 text-center max-sm:px-6 max-sm:pt-7 max-sm:pb-6 shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
         style={{ background: 'linear-gradient(180deg, #FFFBF6, #FFF4F0)', animation: 'fPop .45s cubic-bezier(.2,.9,.3,1.2) both' }}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
         {esquina('none', 'top-2.5 left-2.5')}
         {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
         {esquina('scaleY(-1)', 'bottom-2.5 left-2.5')}
         {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
-        <h3 id="no-asistire-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] font-normal text-[#8E2A55]">¿No podrás acompañarnos?</h3>
+        <h3 id="no-asistire-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] font-normal text-[#8E2A55] max-sm:text-[33px]">¿No podrás acompañarnos?</h3>
         <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
         <p id="no-asistire-texto" className="mx-auto mt-3 mb-0 max-w-[360px] font-cormorant text-[18px] leading-snug font-semibold text-[#5E2A3F]">
           {yaConfirmo ? (
@@ -424,7 +424,7 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConf
           <label className="xf-label" htmlFor="mensaje_no">Mensaje para {QUINCEANERA.nombre} <em>(opcional)</em></label>
           <input className="xf-input" id="mensaje_no" type="text" placeholder="Unas palabras para ella…" maxLength={LARGO_MENSAJE} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <div className="xf-botones mt-5 flex flex-wrap items-center justify-center gap-3">
           <button ref={volver} type="button" onClick={onVolver}
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
             Volver

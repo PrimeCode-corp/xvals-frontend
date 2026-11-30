@@ -81,12 +81,12 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
     )
   const invalido = (c: Campo) => ({ 'aria-invalid': errores[c] ? true : undefined, 'aria-describedby': errores[c] ? `tutor-${c}-error` : undefined })
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
   const quien = valores.parentesco ? valores.parentesco.toLowerCase() : 'madre, padre o tutor'
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onCancelar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="tutor-titulo" aria-describedby="tutor-texto"
         className="max-h-[92dvh] w-full max-w-[520px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
@@ -100,7 +100,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
         {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
 
         <div className="text-center">
-          <h3 id="tutor-titulo" className="m-0 font-pinyon text-[36px] leading-[1.1] font-normal text-[#8E2A55]">Autorización de tu familia</h3>
+          <h3 id="tutor-titulo" className="m-0 font-pinyon text-[36px] leading-[1.1] font-normal text-[#8E2A55] max-sm:text-[31px]">Autorización de tu familia</h3>
           <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
           <p id="tutor-texto" className="mx-auto mt-2 mb-0 max-w-[400px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
             Como tienes menos de {EDAD_AUTORIZA} años, la ley pide que tu madre, padre o tutor autorice el uso de tus datos.
@@ -122,7 +122,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
           {error('parentesco')}
         </fieldset>
 
-        <div className="mt-4 flex gap-3">
+        <div className="mt-4 flex gap-3 max-sm:flex-col">
           <div className="xf-field flex-[1.6]">
             <label className="xf-label" htmlFor="tutor_nombre">Nombres y apellidos *</label>
             <input className="xf-input" id="tutor_nombre" data-tutor="nombre" type="text" placeholder={`De tu ${quien}`} maxLength={80} autoComplete="off"
@@ -147,7 +147,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
         </label>
         {error('acepta')}
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="xf-botones mt-6 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={onCancelar}
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
             Cancelar

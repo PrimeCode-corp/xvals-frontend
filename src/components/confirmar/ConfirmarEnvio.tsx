@@ -53,11 +53,11 @@ function CasillasOtp({ valor, onCambio, invalido, describedBy }: { valor: string
     poner(0, d)
   }
   return (
-    <div className="flex justify-center gap-2" role="group" aria-label="Código de verificación">
+    <div className="mx-auto flex w-full max-w-[336px] justify-center gap-2 max-sm:gap-1.5" role="group" aria-label="Código de verificación">
       {digitos.map((d, i) => (
         <input key={i} ref={(el) => { refs.current[i] = el }} value={d.trim()} inputMode="numeric" maxLength={2}
           autoComplete={i === 0 ? 'one-time-code' : 'off'} aria-label={`Dígito ${i + 1}`} aria-invalid={invalido || undefined} aria-describedby={describedBy}
-          className="xf-input size-12! p-0! text-center text-[24px]! font-bold!"
+          className="xf-input h-12! w-12! min-w-0 p-0! text-center text-[24px]! font-bold! max-sm:w-auto! max-sm:flex-1 max-sm:max-w-12"
           onKeyDown={tecla(i)} onPaste={pegar}
           onChange={(e) => {
             const nuevos = e.currentTarget.value.replace(/\D/g, '')
@@ -218,7 +218,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   }
 
   const esquina = (transform: string, pos: string) => (
-    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 ${pos}`} style={{ transform }} />
+    <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
   const avisoError = error && (
     <p id="otp-error" role="alert" className="m-0 mt-3 flex items-center justify-center gap-1.5 font-cormorant text-[15px] font-bold text-[#A3305F] italic">
@@ -230,7 +230,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   const pasos: readonly ('canal' | 'codigo')[] = sinElegirCanal ? ['codigo'] : ['canal', 'codigo']
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
       onClick={(e) => e.target === e.currentTarget && onVolver()}>
       <div role="dialog" aria-modal="true" aria-labelledby="envio-titulo"
         className="max-h-[94dvh] w-full max-w-[500px] overflow-y-auto rounded-[8px] border-[1.5px] border-[#E7B7C7] text-center shadow-[0_22px_46px_rgba(110,40,70,0.32),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
@@ -304,7 +304,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
               </p>
             )}
             {avisoError}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="xf-botones mt-6 flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
               {canales.length > 0 && (
                 <button type="button" onClick={() => void pedirCodigo()} disabled={!canal || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
@@ -344,7 +344,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
                 </button>
               )}
             </div>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="xf-botones mt-6 flex flex-wrap items-center justify-center gap-3">
               {sinElegirCanal
                 ? <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
                 : <button type="button" onClick={() => { setPaso('canal'); setError(null) }} className={BOTON_SECUNDARIO}>Atrás</button>}
