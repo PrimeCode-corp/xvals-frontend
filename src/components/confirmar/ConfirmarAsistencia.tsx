@@ -749,7 +749,7 @@ function Formulario() {
   const esquina = (transform: string, pos: string) => (
     <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-[46px] ${pos}`} style={{ transform }} />
   )
-  /** Ya confirmó: sus datos los corrige soporte (WhatsApp con el mensaje ya escrito). */
+  /** Ya respondió (sí o no): sus datos los corrige soporte (WhatsApp con el mensaje ya escrito). */
   const editarDatos = (
     <a target="_blank" rel="noopener noreferrer"
       href={enlaceSoporte(nombreInvitado(inv) || 'un invitado', codigo,
@@ -821,7 +821,7 @@ function Formulario() {
                 {detalle?.alergias && <Renglon etiqueta="Alergias" valor={detalle.alergias} />}
                 {detalle?.mensaje && <Renglon etiqueta="Mensaje" valor={`“${detalle.mensaje}”`} />}
               </Ficha>
-              {respondida === 'si' && <div className="mt-2">{editarDatos}</div>}
+              <div className="mt-2">{editarDatos}</div>
             </div>
           ) : (
             <div className="mt-1 flex flex-col items-center gap-1">
@@ -832,7 +832,7 @@ function Formulario() {
                 </svg>
                 Ver mis datos
               </button>
-              {respondida === 'si' && <div className="mt-1">{editarDatos}</div>}
+              <div className="mt-1">{editarDatos}</div>
               <span className="xh-nota font-cormorant text-[14px] text-[#8A5A6E] italic">Por seguridad, te enviaremos un código para verificar que eres tú.</span>
             </div>
           )}
