@@ -20,7 +20,7 @@ import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
 import { nombreInvitado } from '../../invitacion'
 import { useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
-import { ErrorApi, enviarRespuesta, type DetalleRespuesta, type RespuestaApi } from '../../api'
+import { ErrorApi, enviarRespuesta, type Canal, type DetalleRespuesta, type RespuestaApi } from '../../api'
 
 /*
  * Réplica de "Libro de cuento · Formulario PC".
@@ -39,10 +39,24 @@ const ALTO_COLUMNA = 368 + 4 + 349
  */
 const FORM_DESDE = 30
 const FORM_HASTA = 368 + 4 + 336
+/**
+ * Alto (sin escalar) del formulario abierto con «¡Ahí estaré!» (medido; actualizarlo si cambian sus campos).
+ * Cerrado, con el candado, ya mide esto: al abrirse se despliega dentro y la sección no crece de golpe.
+ * En el celular va en confirmar.css (`.xf-movil .xf-form`), con el mismo valor que FORM_ABIERTO_MOVIL.
+ */
+const FORM_ABIERTO_PC = 742
+const FORM_ABIERTO_MOVIL = 784
 /** La columna derecha queda centrada en el lienzo. */
 const COLUMNA_TOP = (ALTO - ALTO_COLUMNA) / 2
+/**
+ * PC: el formulario mide más que el tramo marco del regalo → pie del pergamino (FORM_HASTA − FORM_DESDE): la
+ * columna baja la mitad de la diferencia para quedar centrada verticalmente respecto del formulario.
+ */
+const CENTRAR_COLUMNA = Math.max(0, (FORM_ABIERTO_PC - (FORM_HASTA - FORM_DESDE)) / 2)
 /** El lienzo se centra en el espacio que queda bajo este margen (como `top:20px` del diseño). */
 const MARGEN_SUP = 20
+/** PC: aire bajo el formulario cuando el lienzo crece (vea altoPC): el mismo que tiene encima, para que quede centrado. */
+const PIE_LIENZO_PC = COLUMNA_TOP + FORM_DESDE
 
 
 /** Destellos: [posición, tamaño px, duración, retraso]. */
@@ -151,7 +165,7 @@ const SEPARACION_MOVIL = 8
  * Alto (sin escalar) del formulario abierto con edad y apellido materno + separación + regalo. Si no cabe
  * en la pantalla, el lienzo se achica para que formulario y regalo se vean juntos sin desplazarse.
  */
-const ALTO_MOVIL = 694 + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
+const ALTO_MOVIL = FORM_ABIERTO_MOVIL + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
 const cajaDelLibro = (ancho: number, alto: number) => ({
   ancho: Math.min(((alto - 96) * 9) / 16, ancho - 32, 472.5),
   alto: Math.min(alto - 96, ((ancho - 32) * 16) / 9, 840),
@@ -162,7 +176,7 @@ const LIMITE_MOVIL = 768
 function useEscala(ref: RefObject<HTMLElement | null>) {
   // `movil` arranca ya bien (el observador corrige después la medida exacta): si empezara en false,
   // el primer render en el celular montaría las mariposas de escritorio y las descargaría.
-  const [medida, setMedida] = useState(() => ({ escala: 1, movil: document.documentElement.clientWidth < LIMITE_MOVIL }))
+  const [medida, setMedida] = useState(() => ({ escala: 1, movil: document.documentElement.clientWidth < LIMITE_MOVIL, ancho: 0, alto: 0 }))
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -172,9 +186,10 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
       // Alto fijo de la pantalla (vea fijarAltoPantalla): no cambia al desplazarse aunque se oculte la barra.
       const altoPantalla = altoDePantalla()
       const caja = cajaDelLibro(width, altoPantalla)
+      // En PC esta escala supone el lienzo de ALTO; el componente la corrige con el alto real (vea escalaPC).
       setMedida(width < LIMITE_MOVIL
-        ? { escala: Math.min(caja.ancho / ANCHO_MOVIL, (altoPantalla - ARRIBA_MOVIL - 10) / ALTO_MOVIL), movil: true }
-        : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false })
+        ? { escala: Math.min(caja.ancho / ANCHO_MOVIL, (altoPantalla - ARRIBA_MOVIL - 10) / ALTO_MOVIL), movil: true, ancho: width, alto: height }
+        : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false, ancho: width, alto: height })
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -182,17 +197,21 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
   return medida
 }
 
-/** Alto real (sin escalar) del lienzo apilado: el formulario cambia de alto según lo que se elija. */
-function useAltoLienzo(activo: boolean) {
+/**
+ * Alto real (sin escalar) del lienzo: el formulario cambia de alto según lo que se elija. `modo` vuelve a medir
+ * si el lienzo cambia de elemento (celular ↔ PC).
+ */
+function useAltoLienzo(activo: boolean, modo: unknown) {
   const ref = useRef<HTMLDivElement>(null)
   const [alto, setAlto] = useState(0)
   useLayoutEffect(() => {
     const el = ref.current
     if (!activo || !el) return
-    const ro = new ResizeObserver(([e]) => setAlto(e.contentRect.height))
+    // Caja completa (con relleno: el pie del lienzo de PC), no solo el contenido
+    const ro = new ResizeObserver(([e]) => setAlto(e.borderBoxSize?.[0]?.blockSize ?? (e.target as HTMLElement).offsetHeight))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [activo])
+  }, [activo, modo])
   return [ref, alto] as const
 }
 
@@ -326,9 +345,12 @@ const REGLAS: Record<string, (v: string) => string | null> = {
   alergias: (v) => (v.length > 120 ? 'Máximo 120 caracteres' : null),
   mensaje: (v) => (v.length > LARGO_MENSAJE ? `Máximo ${LARGO_MENSAJE} caracteres` : null),
   consentimiento: (v) => (v ? null : 'Necesitamos tu autorización para registrar tu respuesta'),
+  canal_confirmacion: (v) => (v === 'whatsapp' || v === 'correo' ? null : 'Elige dónde quieres recibir tu confirmación'),
 }
 /** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
-const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'alergias', 'mensaje', 'consentimiento']
+const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
+/** Nombre de cada medio de confirmación. */
+const NOMBRE_CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', correo: 'Correo' }
 
 /** Globito bajo el campo con lo que falta, con una flechita que apunta al campo. */
 function Aviso({ campo, texto, derecha = false }: { campo: string; texto?: string; derecha?: boolean }) {
@@ -428,6 +450,12 @@ function Formulario() {
     // El apellido materno se pide siempre (viene relleno si ya lo conocemos) y siempre se envía.
     ap_materno: false,
   }
+  /**
+   * Medios por los que puede recibir la confirmación: los que tiene la invitación (vienen enmascarados).
+   * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido.
+   */
+  const canales = (['whatsapp', 'correo'] as const).filter((c) => inv.contacto?.[c])
+  const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${inv.contacto?.whatsapp}` : inv.contacto?.correo ?? '')
 
   const elegir = (valor: boolean) => {
     if (!valor) {
@@ -493,6 +521,8 @@ function Formulario() {
    * en vez de pedírselos otra vez.
    */
   const [confirmacionAnterior, setConfirmacionAnterior] = useState<Record<string, string> | null>(null)
+  /** Por dónde se le envió la confirmación (null: no sabemos si salió; entonces no se le dice nada). */
+  const [canalAviso, setCanalAviso] = useState<Canal | null>(null)
   /**
    * Ya tiene datos registrados: los envió en esta visita, o Django avisa que confirmó antes (`datos_registrados`) y
    * reutiliza los de su última confirmación si el "si" llega sin ellos.
@@ -537,6 +567,10 @@ function Formulario() {
       const r = await enviarRespuesta(respuesta, token)
       // El permiso ya se usó: un cambio de respuesta tendrá que pedir otro código.
       if (r?.otp_vigente === false) setVerificacion(null)
+      // Por dónde salió la confirmación: lo dice Django (`confirmacion`, pedido en
+      // docs/PEDIDO-BACKEND-CANAL-CONFIRMACION.md); si aún no lo informa, el medio elegido o el del código.
+      const pedido = respuesta.canal_confirmacion === 'whatsapp' || respuesta.canal_confirmacion === 'correo' ? respuesta.canal_confirmacion : null
+      setCanalAviso(r?.confirmacion ? (r.confirmacion.enviada ? r.confirmacion.canal : null) : (pedido ?? verificada?.canal ?? null))
       setEstado('enviado')
       setRespondida(respuesta.asistencia)
       if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
@@ -598,6 +632,8 @@ function Formulario() {
 
   const regla = (campo: string, valor: string, esMenorAhora = menor) => {
     if (bloqueado[campo]) return null
+    // Sin WhatsApp ni correo en la invitación no hay qué elegir (Django usa el medio del código).
+    if (campo === 'canal_confirmacion' && !canales.length) return null
     let error = REGLAS[campo](valor)
     // Menor de 14: la autorización debe darla su madre, padre o tutor (no vale la casilla propia).
     if (campo === 'consentimiento' && esMenorAhora && valor !== 'tutor') error = AVISO_TUTOR
@@ -673,8 +709,9 @@ function Formulario() {
   return (
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
       className={`xf-form ${respondida ? 'xf-form-hecha' : ''} relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]`}
-      // Mismo alto visible que el regalo + "Te esperamos" (simetría): el título queda arriba y los campos se centran en el resto.
-      style={{ minHeight: FORM_HASTA - FORM_DESDE, marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
+      // Al menos el alto del regalo + "Te esperamos" (simetría) y el del formulario abierto (no crece al abrirlo):
+      // el título queda arriba y el candado se centra en el resto.
+      style={{ minHeight: Math.max(FORM_HASTA - FORM_DESDE, FORM_ABIERTO_PC), marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
       {esquina('none', 'top-2.5 left-2.5')}
       {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
@@ -708,13 +745,11 @@ function Formulario() {
               <>Registramos que no podrás asistir. ¡Te extrañaremos en la fiesta!</>
             )}
           </p>
-          {/* A dónde llegó la confirmación: el mismo medio con el que se verificó, enmascarado */}
-          {estado === 'enviado' && verificada && inv.contacto?.[verificada.canal] && (
+          {/* A dónde llegó la confirmación: el medio que eligió (o el del código), enmascarado */}
+          {estado === 'enviado' && canalAviso && inv.contacto?.[canalAviso] && (
             <p className="xh-nota m-0 max-w-[440px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
-              Te enviamos la confirmación a tu {verificada.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
-              <b className="whitespace-nowrap text-[#8E2A55] not-italic">
-                {verificada.canal === 'whatsapp' ? `+51 ${inv.contacto.whatsapp}` : inv.contacto.correo}
-              </b>
+              Te enviamos la confirmación a tu {canalAviso === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
+              <b className="whitespace-nowrap text-[#8E2A55] not-italic">{destino(canalAviso)}</b>
               .
             </p>
           )}
@@ -903,6 +938,24 @@ function Formulario() {
                     onInput={(e) => setLargoMensaje(e.currentTarget.value.length)} />
                   <Aviso campo="mensaje" texto={activo === 'mensaje' ? errores.mensaje : undefined} />
                 </div>
+                {canales.length > 0 && (
+                  <fieldset className="xf-field xf-canales relative m-0 min-w-0 border-0 p-0">
+                    <legend className="xf-label mb-1.5 p-0">¿Dónde recibes tu confirmación? *</legend>
+                    <div className="flex flex-wrap gap-2.5">
+                      {canales.map((c) => (
+                        <label key={c} className="xf-chip xf-canal">
+                          <input type="radio" name="canal_confirmacion" value={c} required defaultChecked={canales.length === 1}
+                            aria-invalid={errores.canal_confirmacion ? true : undefined}
+                            aria-describedby={errores.canal_confirmacion ? 'canal_confirmacion-aviso' : undefined}
+                            onChange={() => revisar('canal_confirmacion', c)}
+                            onFocus={() => setActivo('canal_confirmacion')} onBlur={() => setActivo(null)} />
+                          <span>{NOMBRE_CANAL[c]}<small>{destino(c)}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                    <Aviso campo="canal_confirmacion" texto={activo === 'canal_confirmacion' ? errores.canal_confirmacion : undefined} />
+                  </fieldset>
+                )}
                 {menor ? (
                   <div className="xf-tutor relative flex items-center gap-3">
                     {tutor && (
@@ -1111,7 +1164,7 @@ export function ConfirmarAsistencia() {
   // Las ventanas (verificación, política, ubicación…) van en archivos aparte: se bajan ahora, en un rato libre.
   useEffect(() => precargarModales(), [])
   const [ref, visto] = useVisto<HTMLElement>()
-  const { escala, movil } = useEscala(ref)
+  const { escala: escalaBase, movil, ancho, alto } = useEscala(ref)
   // Lo que se monta al entrar en pantalla (formulario, regalo y, en pantallas anchas, el evento con su
   // carruaje) se decodifica por adelantado, apenas se monta la sección (vea predecodificar).
   useEffect(() => {
@@ -1120,12 +1173,17 @@ export function ConfirmarAsistencia() {
       ...(movil ? [] : [conf.pergamino, conf.carruaje, conf.carruajeTinta, conf.rosa, img.decorIzq, img.decorDer, img.mariposa]),
     ])
   }, [movil])
-  const [refLienzo, altoLienzo] = useAltoLienzo(visto && movil)
+  const [refLienzo, altoLienzo] = useAltoLienzo(visto, movil)
+  // PC: el lienzo mide al menos ALTO y crece si el formulario abierto no cabe (con la pregunta del medio de
+  // confirmación, la autorización de un menor o los avisos de error mide más que la columna de la derecha).
+  // La escala considera ese alto real: así el formulario nunca queda cortado al pie de la sección.
+  const altoPC = Math.max(ALTO, altoLienzo)
+  const escala = movil || altoPC === ALTO ? escalaBase : Math.min(1, (alto - MARGEN_SUP - 24) / altoPC, (ancho - 32) / ANCHO)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla, movil)
 
   const columna = (
-    <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP }}>
+    <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP + CENTRAR_COLUMNA }}>
       <Regalo movil={movil} />
       <Evento />
     </div>
@@ -1153,8 +1211,8 @@ export function ConfirmarAsistencia() {
             </div>
           ) : (
             <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
-              <div style={{ width: ANCHO * escala, height: ALTO * escala }}>
-                <div className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, height: ALTO, transform: `scale(${escala})` }}>
+              <div style={{ width: ANCHO * escala, height: altoPC * escala }}>
+                <div ref={refLienzo} className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, minHeight: ALTO, paddingBottom: PIE_LIENZO_PC, transform: `scale(${escala})` }}>
                   <FormularioListo />
                   {columna}
                 </div>

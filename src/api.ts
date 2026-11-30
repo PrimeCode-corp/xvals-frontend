@@ -71,7 +71,11 @@ export type VerificacionApi = {
 export type RespuestaApi = {
   codigo: string | null
   asistencia: 'si' | 'no'
-  /** Solo los campos que el invitado completó o eligió (edad, ap_materno, alergias, mensaje, consentimiento, tutor_*…). */
+  /**
+   * Solo los campos que el invitado completó o eligió (edad, ap_materno, alergias, mensaje, canal_confirmacion,
+   * consentimiento, tutor_*…). `canal_confirmacion` ('whatsapp' | 'correo'): por dónde quiere recibir la confirmación
+   * (pedido en docs/PEDIDO-BACKEND-CANAL-CONFIRMACION.md; sin él, Django usa el medio del código).
+   */
   [campo: string]: string | null
 }
 
@@ -193,7 +197,10 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
   localStorage.setItem(CLAVE_SIM, JSON.stringify({ ap_materno: guardada?.ap_materno, ...nueva, registrada: new Date().toISOString() }))
   sim.permiso = false
   // Debug: con `xv-sim-sin-otp-vigente` en localStorage no avisa (para probar el camino del 401 con pedir_otp).
-  return (localStorage.getItem('xv-sim-sin-otp-vigente') ? { success: true } : { success: true, otp_vigente: false }) as T
+  // Confirmación por el medio elegido; si no eligió (p. ej. "no asistiré"), por el del código.
+  const canal = nueva.canal_confirmacion === 'whatsapp' || nueva.canal_confirmacion === 'correo' ? nueva.canal_confirmacion : sim.canal
+  const confirmacion = canal ? { canal, enviada: true } : null
+  return (localStorage.getItem('xv-sim-sin-otp-vigente') ? { success: true, confirmacion } : { success: true, otp_vigente: false, confirmacion }) as T
 }
 
 /* ── Llamadas ────────────────────────────────────────────────────────── */
@@ -249,5 +256,8 @@ export const verificarOtp = (codigo: string, canal: Canal, otp: string) =>
  * 401 si el permiso falta, venció o ya se usó; trae `pedir_otp: true`, un aviso (`advertencia`, o `error`) y `contacto`
  * (a dónde se puede enviar el código, enmascarado).
  */
+/** Por dónde salió la confirmación al invitado (`enviada: false` si no se pudo enviar). Pedido a Django. */
+export type ConfirmacionEnviada = { canal: Canal; enviada: boolean }
+
 export const enviarRespuesta = (respuesta: RespuestaApi, token: string) =>
-  llamar<{ success?: boolean; otp_vigente?: boolean }>('POST', '/api/respuestas/', respuesta, token)
+  llamar<{ success?: boolean; otp_vigente?: boolean; confirmacion?: ConfirmacionEnviada | null }>('POST', '/api/respuestas/', respuesta, token)

@@ -353,6 +353,9 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
               {verificacion.datos.telefono && (
                 <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificacion.datos.telefono)} />
               )}
+              {(escrito('canal_confirmacion') === 'whatsapp' || escrito('canal_confirmacion') === 'correo') && (
+                <Renglon etiqueta="Confirmación por" valor={escrito('canal_confirmacion') === 'whatsapp' ? 'WhatsApp' : 'Correo'} />
+              )}
             </Ficha>
             <p className="mx-auto mt-4 mb-0 max-w-[380px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
               ¿Algún dato no es correcto? Escríbenos al <span className="whitespace-nowrap not-italic">{SOPORTE.telefono}</span> y lo corregimos.

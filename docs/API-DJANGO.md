@@ -288,11 +288,12 @@ Registra la respuesta. **Requiere** la cabecera `Authorization: Bearer <token>` 
 ### 5.1 Qué envía el frontend
 
 Solo los campos con valor. Los datos que ya tiene la invitación **no se envían**: Django los tiene por el código.
-El formulario ya no pide documento, correo, teléfono ni medio de confirmación.
+El formulario no pide documento, correo ni teléfono. Sí pregunta **por dónde recibir la confirmación**
+(`canal_confirmacion`, entre los medios que tiene la invitación; pedido en `docs/PEDIDO-BACKEND-CANAL-CONFIRMACION.md`).
 
 Campos posibles: `codigo`, `asistencia`, `edad`, `ap_materno` (si la invitación no lo tenía), `nombres` y
-`ap_paterno` (solo si la invitación no los tenía), `alergias`, `mensaje`, `consentimiento`, `tutor_parentesco`,
-`tutor_nombre`, `tutor_dni`.
+`ap_paterno` (solo si la invitación no los tenía), `alergias`, `mensaje`, `canal_confirmacion`, `consentimiento`,
+`tutor_parentesco`, `tutor_nombre`, `tutor_dni`.
 
 Asiste, de 14 años o más:
 
@@ -304,6 +305,7 @@ Asiste, de 14 años o más:
   "ap_materno": "Sánchez",
   "alergias": "mariscos",
   "mensaje": "¡Felices XV!",
+  "canal_confirmacion": "correo",
   "consentimiento": "on"
 }
 ```
@@ -348,6 +350,7 @@ No asistirá (también pasa por el OTP):
 | `nombres` / `ap_paterno` | Solo si la invitación no los tiene: mismas reglas (máx. 60 / 40). Si la invitación ya los tiene, ignóralos. |
 | `alergias` | Opcional, máx. 120. |
 | `mensaje` | Opcional, máx. 150. |
+| `canal_confirmacion` | Opcional: `"whatsapp"` o `"correo"`, y el invitado debe tener ese dato (si no: **400**). Sin él, la confirmación sale por el canal del permiso. Queda como medio preferido del invitado para toda comunicación posterior (reenvíos, avisos de cambios). |
 | `consentimiento` | Obligatorio. Si `edad < 14` debe ser `"tutor"` y venir `tutor_parentesco` (`"Madre"`, `"Padre"`, `"Tutor legal"`), `tutor_nombre` (al menos nombre y apellido, solo letras) y `tutor_dni` (8 dígitos). Si `edad >= 14`, debe ser `"on"`. |
 | *Si `asistencia = "no"`:* | Solo se acepta `mensaje` (opcional, máx. 150). |
 
@@ -361,7 +364,9 @@ No asistirá (también pasa por el OTP):
 | **404 / 410** | Código inválido, anulado o vencido. | Igual que 400. |
 | **409** | Envía `"si"` y la respuesta vigente ya es `"si"`. | Igual que 400. |
 
-El cuerpo de la respuesta no se usa (puede ser `{}`).
+Cuerpo del **201**: `{ "success": true, "otp_vigente": false, "confirmacion": { "canal": "correo", "enviada": true } }`.
+`confirmacion` dice por dónde salió la confirmación (`null` si no se intentó): el frontend muestra "Te enviamos la
+confirmación a tu …" solo con `enviada: true`. Sin ese campo, supone el medio elegido (o el del código).
 
 ### 5.4 Cambiar la respuesta
 
