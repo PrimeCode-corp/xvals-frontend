@@ -29,10 +29,21 @@ export type EstadoInvitado =
   | { estado: 'listo'; codigo: string; datos: DatosInvitado }
 
 /**
- * Código del enlace. El backend arma los enlaces como `/i/<token>`; también se acepta `?i=<token>`.
+ * Enlace de la invitación: `/i/<token>` (como lo arma el backend) o `?i=<token>`. Con `/confirmar` al final
+ * (`/i/<token>/confirmar`, o `?i=<token>&vista=confirmar`) se abre solo "Confirma tu asistencia" y el pie.
+ * La misma expresión está en el script de index.html que adelanta el pedido de los datos: cambiar ambas juntas.
  */
+const RUTA = /^\/i\/([^/]+?)(\/confirmar)?\/?$/
+const ruta = window.location.pathname.match(RUTA)
+
+/** Vista con solo la sección de confirmación y el pie (sin entrada, hero ni vestimenta). */
+export const SOLO_CONFIRMAR = ruta ? !!ruta[2] : new URLSearchParams(window.location.search).get('vista') === 'confirmar'
+
+/** Enlace a la invitación completa (desde la vista de solo confirmar). */
+export const enlaceInvitacion = (codigo: string | null) =>
+  !codigo ? '/' : ruta ? `/i/${encodeURIComponent(codigo)}` : `/?i=${encodeURIComponent(codigo)}`
+
 function leerCodigo(): string | undefined {
-  const ruta = window.location.pathname.match(/^\/i\/([^/]+)\/?$/)
   const codigo = ruta ? decodeURIComponent(ruta[1]) : new URLSearchParams(window.location.search).get('i')
   return codigo?.trim() || undefined
 }

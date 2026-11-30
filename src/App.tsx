@@ -3,7 +3,7 @@ import { Entrada } from './components/hero/Entrada'
 import { iniciarAudio, prepararAudio } from './components/hero/sonidos'
 import { decodificarMusica, precargarMusica } from './components/hero/musica'
 import { precargarImagenesHero } from './components/hero/assets'
-import { nombreInvitado } from './invitacion'
+import { SOLO_CONFIRMAR, nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
 import { CargandoInvitacion, ErrorInvitacion } from './components/ErrorInvitacion'
 import { cssCargado, cssListo } from './css'
@@ -11,6 +11,9 @@ import { cssCargado, cssListo } from './css'
 // Las secciones van en un chunk aparte: se descargan mientras se ve la entrada (vea el efecto de abajo).
 const cargarSecciones = () => import('./components/Secciones')
 const Secciones = lazy(cargarSecciones)
+/** Vista de solo confirmar (/i/<token>/confirmar): la sección de confirmación y el pie, en su propio chunk. */
+const cargarSoloConfirmar = () => import('./components/SoloConfirmar')
+const SoloConfirmar = lazy(cargarSoloConfirmar)
 
 /** Tope de espera en la entrada: pasado esto se deja entrar aunque falten imágenes (siguen bajando). */
 const ESPERA_MAXIMA_MS = 20000
@@ -51,7 +54,8 @@ function App() {
   const progreso = imagenesHechas.total ? (imagenesHechas.hechas + (seccionesListas ? 1 : 0)) / pasos : 0
   const [preparada, setPreparada] = useState(false)
   useEffect(() => {
-    if (!valida) return
+    // La vista de solo confirmar no tiene entrada ni hero: no hace falta nada de esto.
+    if (!valida || SOLO_CONFIRMAR) return
     let vigente = true
     const listo = () => vigente && setPreparada(true)
     const imagenes = precargarImagenesHero((hechas, total) => setImagenesHechas({ hechas, total }))
@@ -87,7 +91,7 @@ function App() {
   const [avanceDatos, setAvanceDatos] = useState(0)
   const esperandoDatos = invitado.estado === 'cargando'
   useEffect(() => {
-    if (!esperandoDatos) return
+    if (!esperandoDatos || SOLO_CONFIRMAR) return
     const t = window.setTimeout(() => setAdelantada(true), Math.max(0, ESPERA_CARGA_MS - performance.now()))
     return () => window.clearTimeout(t)
   }, [esperandoDatos])
@@ -115,6 +119,15 @@ function App() {
   // Sin un código válido no se muestra la invitación.
   if (!css || !cargaMinima || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
+  if (SOLO_CONFIRMAR) {
+    // Sin entrada: se espera a tener los datos con la pantalla de carga, que sigue mientras baja el chunk.
+    if (esperandoDatos) return <CargandoInvitacion />
+    return (
+      <Suspense fallback={<CargandoInvitacion />}>
+        <SoloConfirmar />
+      </Suspense>
+    )
+  }
 
   return (
     <>

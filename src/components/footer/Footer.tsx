@@ -2,6 +2,8 @@ import type { MouseEvent, ReactNode } from 'react';
 import { imagenes } from '../imagenes';
 import { desplazarA } from '../hero/desplazar';
 import { irAPosicion } from '../../desplazamiento';
+import { SOLO_CONFIRMAR, enlaceInvitacion } from '../../invitacion';
+import { useCodigoInvitacion } from '../../store/invitado';
 
 /**
  * Logo de XVals para fondo ciruela (letras crema y corona dorada), sacado de la lámina de marca de public/
@@ -114,6 +116,7 @@ function ASeccion({ id, children }: { id?: string; children: ReactNode }) {
  * barra final con el © y "Desarrollado por Prime Code". En el celular, todo apilado y alineado a la izquierda.
  */
 export function Footer() {
+  const codigo = useCodigoInvitacion();
   return (
     <footer
       className='relative overflow-hidden px-6 pt-12 pb-6 sm:px-10'
@@ -155,12 +158,21 @@ export function Footer() {
           <nav aria-label='Secciones de la invitación'>
             <h2 className={TITULO}>La invitación</h2>
             <ul className='m-0 flex list-none flex-col gap-3 p-0'>
-              <li>
-                <ASeccion>Inicio</ASeccion>
-              </li>
-              <li>
-                <ASeccion id='vestimenta'>Vestimenta</ASeccion>
-              </li>
+              {SOLO_CONFIRMAR ? (
+                // Vista de solo confirmar: no hay inicio ni vestimenta en la página; se abre la invitación completa.
+                <li>
+                  <a href={enlaceInvitacion(codigo)} className={ENLACE}>Invitación completa</a>
+                </li>
+              ) : (
+                <>
+                  <li>
+                    <ASeccion>Inicio</ASeccion>
+                  </li>
+                  <li>
+                    <ASeccion id='vestimenta'>Vestimenta</ASeccion>
+                  </li>
+                </>
+              )}
               <li>
                 <ASeccion id='confirmar'>Confirmar</ASeccion>
               </li>
