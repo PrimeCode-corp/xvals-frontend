@@ -127,6 +127,11 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   const [paso, setPaso] = useState<'canal' | 'codigo' | 'datos'>(() => (verificacion && verificacion.vence > Date.now() ? 'datos' : elegido ? 'codigo' : 'canal'))
   /** Al abrir ya está en el paso del código: falta pedirlo. */
   const [pedirAlAbrir] = useState(paso === 'codigo')
+  /**
+   * Con el medio ya elegido no se muestra el paso de elegirlo: "Volver" cierra el modal y el cambio de medio se hace
+   * con el enlace "Recibirlo por…", que envía el código directo por el otro.
+   */
+  const [sinElegirCanal, setSinElegirCanal] = useState(pedirAlAbrir)
   const [canal, setCanal] = useState<Canal | null>(elegido ?? (canales.length === 1 ? canales[0] : null))
   const [otp, setOtp] = useState('')
   const [cargando, setCargando] = useState(false)
@@ -153,35 +158,37 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
     }
   }, [onVolver])
 
-  const pedirCodigo = async () => {
-    if (!codigo || !canal) return
+  const pedirCodigo = async (medio: Canal | null = canal) => {
+    if (!codigo || !medio) return
     setCargando(true)
     setError(null)
     try {
-      const r = await enviarOtp(codigo, canal)
+      const r = await enviarOtp(codigo, medio)
+      setCanal(medio)
       setOtp('')
       setReenviarEn(r.reenviar_en)
-      setUltimoCanal(canal)
-      onCanal?.(canal)
+      setUltimoCanal(medio)
+      onCanal?.(medio)
       setPaso('codigo')
     } catch (e) {
       const st = e instanceof ErrorApi ? e.status : 0
       const espera = st === 429 ? Number((e as ErrorApi).datos.reenviar_en) || 0 : 0
-      const otro = canales.find((c) => c !== canal)
+      const otro = canales.find((c) => c !== medio)
       if (espera) {
-        // No salió un código nuevo: el vigente es el del último canal usado (si se cambió de canal, se vuelve a ese).
-        const vigente = ultimoCanal ?? canal
+        // No salió un código nuevo: el vigente es el del último medio usado (si se cambió de medio, se vuelve a ese).
+        const vigente = ultimoCanal ?? medio
         setCanal(vigente)
         setReenviarEn(espera)
-        setError(vigente === canal
+        setError(vigente === medio
           ? `Ya te enviamos un código hace poco. Podrás pedir otro en ${espera} s.`
           : `Ya te enviamos un código a tu ${vigente === 'whatsapp' ? 'WhatsApp' : 'correo'} hace poco: úsalo, o pide otro en ${espera} s.`)
         setPaso('codigo')
       } else if (st === 502 && otro) {
-        // Meta o Mailtrap no lo entregaron: se ofrece el otro canal.
+        // Meta o Mailtrap no lo entregaron: se ofrece el otro medio.
         setCanal(otro)
+        setSinElegirCanal(false)
         setPaso('canal')
-        setError(`No pudimos enviar el código a tu ${canal === 'whatsapp' ? 'WhatsApp' : 'correo'}. Prueba por ${otro === 'whatsapp' ? 'WhatsApp' : 'correo'}.`)
+        setError(`No pudimos enviar el código a tu ${medio === 'whatsapp' ? 'WhatsApp' : 'correo'}. Prueba por ${otro === 'whatsapp' ? 'WhatsApp' : 'correo'}.`)
       } else setError('No pudimos enviar el código. Inténtalo de nuevo en unos minutos.')
     } finally {
       setCargando(false)
@@ -235,7 +242,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
       <>Registraremos que <b className="text-[#8E2A55]">no asistirás</b> a los XV años de {QUINCEANERA.nombre}.</>
     )
   /** Solo verificar ('ver', 'reconfirmar'): 2 pasos; enviar: 3 (el último, revisar y confirmar). */
-  const pasos: readonly ('canal' | 'codigo' | 'datos')[] = modo === 'enviar' ? ['canal', 'codigo', 'datos'] : ['canal', 'codigo']
+  const pasos = ([...(sinElegirCanal ? [] : ['canal']), 'codigo', ...(modo === 'enviar' ? ['datos'] : [])] as const) as readonly ('canal' | 'codigo' | 'datos')[]
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
@@ -258,12 +265,12 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
         <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
 
         {/* Indicador de pasos */}
-        <ol aria-label={`Paso ${pasos.indexOf(paso) + 1} de ${pasos.length}`} className="mx-auto mt-2 mb-0 flex list-none items-center justify-center gap-2 p-0">
+        {pasos.length > 1 && <ol aria-label={`Paso ${pasos.indexOf(paso) + 1} de ${pasos.length}`} className="mx-auto mt-2 mb-0 flex list-none items-center justify-center gap-2 p-0">
           {pasos.map((p, i) => (
             <li key={p} aria-hidden="true"
               className={`h-1.5 rounded-full transition-all ${paso === p ? 'w-8 bg-[#C2577F]' : pasos.indexOf(paso) > i ? 'w-4 bg-[#E2A9BC]' : 'w-4 bg-[#F1D6DF]'}`} />
           ))}
-        </ol>
+        </ol>}
 
         {aviso && paso !== 'datos' && (
           <p role="alert" className="mx-auto mt-3 mb-0 flex max-w-[400px] items-start justify-center gap-1.5 rounded-[6px] border border-[#E8C9A0] bg-[#FDF5E6] px-3 py-2 font-cormorant text-[15.5px] leading-snug font-semibold text-[#7A4B12]">
@@ -345,13 +352,17 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
                 {reenviarEn > 0 ? `Reenviar código en ${reenviarEn} s` : 'Reenviar código'}
               </button>
               {canales.length > 1 && (
-                <button type="button" className={ENLACE} onClick={() => { setCanal(canal === 'whatsapp' ? 'correo' : 'whatsapp'); setPaso('canal'); setError(null) }}>
+                // Envía el código directo por el otro medio (la espera de 30 s es por invitación: hasta entonces, deshabilitado).
+                <button type="button" className={ENLACE} disabled={reenviarEn > 0 || cargando}
+                  onClick={() => { setError(null); void pedirCodigo(canal === 'whatsapp' ? 'correo' : 'whatsapp') }}>
                   Recibirlo por {canal === 'whatsapp' ? 'correo' : 'WhatsApp'}
                 </button>
               )}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button type="button" onClick={() => { setPaso('canal'); setError(null) }} className={BOTON_SECUNDARIO}>Atrás</button>
+              {sinElegirCanal
+                ? <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
+                : <button type="button" onClick={() => { setPaso('canal'); setError(null) }} className={BOTON_SECUNDARIO}>Atrás</button>}
               <button type="button" onClick={() => void verificar()} disabled={!/^\d{6}$/.test(otp) || cargando} className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
                 {cargando ? 'Verificando…' : 'Verificar'}
               </button>
