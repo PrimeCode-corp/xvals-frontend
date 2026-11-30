@@ -40,6 +40,12 @@ export type InvitacionApi = {
    * Ausente = el backend aún no lo implementa (se trata como `false`).
    */
   datos_registrados?: boolean
+  /**
+   * Medio que eligió para que le escribamos (el último `canal_confirmacion` que envió). Pedido en
+   * docs/PEDIDO-BACKEND-CANAL-PREFERIDO.md: con él, el código sale por ahí sin volver a preguntar,
+   * también en otro dispositivo. Ausente o null = no lo sabemos (se pregunta).
+   */
+  canal_preferido?: Canal | null
 }
 
 /** Detalle de la respuesta registrada (solo tras verificar). */
@@ -139,6 +145,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       contacto: { whatsapp: enmascararCelular(PRUEBA.telefono), correo: enmascararCorreo(PRUEBA.correo) },
       respuesta: guardada ? { asistencia: guardada.asistencia, registrada: String(guardada.registrada ?? '') } : null,
       datos_registrados: !!leer(CLAVE_SIM_SI),
+      canal_preferido: guardada?.canal_confirmacion ?? null,
     } as T
   }
   if (paso === 'otp' && !accion) {

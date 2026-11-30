@@ -175,10 +175,13 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
     "whatsapp": "*** *** 321",
     "correo": "in******@ejemplo.com"
   },
-  "respuesta": { "asistencia": "si", "registrada": "2026-12-01T18:30:00-05:00" }
+  "respuesta": { "asistencia": "si", "registrada": "2026-12-01T18:30:00-05:00" },
+  "canal_preferido": "whatsapp"
 }
 ```
 
+- `canal_preferido` (pedido en `docs/PEDIDO-BACKEND-CANAL-PREFERIDO.md`): `"whatsapp"`, `"correo"` o
+  `null`; el último `canal_confirmacion` que envió. El frontend manda el código por ahí sin volver a preguntar.
 - `respuesta` es `null` si aún no respondió. Si ya respondió, el frontend **no muestra el formulario**: muestra
   "Asistencia confirmada" (o "Respuesta registrada" si dijo que no) con su nombre completo, la fecha del evento,
   un botón **Ver mis datos** (pide el OTP) y **Editar mi respuesta** (abre WhatsApp con soporte).

@@ -82,7 +82,7 @@ export function ErrorInvitacion({ motivo }: { motivo: Motivo }) {
               Intentar de nuevo
             </button>
           )}
-          <BotonSoporte href={soporte} alto={44}>Escribir a soporte</BotonSoporte>
+          <BotonSoporte href={soporte}>Escribir a soporte</BotonSoporte>
         </div>
         <p className="m-0 mt-3 text-[14px] text-[#8A5A6E] italic">Soporte: {SOPORTE.telefono}</p>
       </section>

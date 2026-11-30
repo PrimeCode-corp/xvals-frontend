@@ -36,8 +36,8 @@ El frontend **ya está listo** (envía el campo y lee la respuesta nueva). Hacen
 | `canal_confirmacion` | Opcional. `"whatsapp"` o `"correo"`. Si viene, el invitado debe tener ese dato; si no lo tiene o el valor no es válido: **400** con `errores.canal_confirmacion`. |
 
 - **Si viene:** la confirmación se envía por ese canal (en vez del canal del permiso).
-- **Si no viene:** se mantiene lo de hoy, por el canal con el que se verificó. Pasa con `"asistencia": "no"`
-  (el modal de "No podré asistir" no pregunta el medio) y con clientes viejos.
+- **Si no viene:** se mantiene lo de hoy, por el canal con el que se verificó. Pasa con clientes viejos y con
+  `"asistencia": "no"` cuando el frontend no conoce el medio del invitado (si lo conoce, ahora también lo envía).
 - **"si" sin datos** (lo de `docs/PEDIDO-BACKEND-DATOS-REGISTRADOS.md`, que reutiliza los datos de la última
   confirmación): si no trae `canal_confirmacion`, reutilizar también el de esa confirmación; si no había, el del
   permiso.
@@ -84,7 +84,8 @@ adelante**. Pedimos:
 - **Panel:** al reenviar o enviar algo a un invitado, que aparezca elegido su `canal_preferido`, con la opción de
   cambiarlo para ese envío sin cambiar su preferencia.
 
-Los **códigos de verificación (OTP)** no cambian: el invitado sigue eligiendo en cada pedido por dónde recibirlos.
+Los **códigos de verificación (OTP)** no cambian en el backend: cada pedido sigue diciendo su `canal`. El frontend
+ahora usa por defecto el medio elegido (o el `canal_preferido` de `docs/PEDIDO-BACKEND-CANAL-PREFERIDO.md`) y solo pregunta si no lo conoce.
 
 ## 4. WhatsApp: plantilla de confirmación
 
@@ -108,3 +109,7 @@ del código.
 - Mostrar en el detalle del invitado su `canal_preferido` y, en cada respuesta del historial, el canal elegido
   (`canal_confirmacion`) y si la confirmación se envió.
 - Al reenviar o enviar algo, usar `canal_preferido` por defecto (punto 3).
+
+## 7. Devolver `canal_preferido` al abrir la invitación
+
+Pedido aparte, en `docs/PEDIDO-BACKEND-CANAL-PREFERIDO.md` (30/11/2026).

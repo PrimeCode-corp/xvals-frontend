@@ -79,11 +79,12 @@ function CasillasOtp({ valor, onCambio, invalido, describedBy }: { valor: string
 /**
  * Confirmación final, en tres pasos:
  *  1. Elegir dónde recibir el código de verificación (WhatsApp o correo, enmascarados; solo los que existan).
+ *     Si ya hay un medio elegido (el del formulario o el recordado de antes), el código sale por ahí al abrir y se salta este paso.
  *  2. Escribir el código.
  *  3. Ver los datos completos (DNI, correo, teléfono) y confirmar.
  * Así, quien solo tenga el enlace no puede ver esos datos ni responder por el invitado.
  */
-export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, codigo, verificacion, aviso, contacto, onVerificado, onConfirmar, onVolver }: {
+export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCanal, asistencia, respuesta, codigo, verificacion, aviso, contacto, onVerificado, onConfirmar, onVolver }: {
   /**
    * 'enviar': verificar y luego confirmar el envío con sus datos a la vista.
    * Solo verificar (al verificar, el padre cierra el modal y sigue): 'ver' para mostrar sus datos,
@@ -91,6 +92,10 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
    * una respuesta cuyo permiso ya se usó o venció (401 con `pedir_otp`).
    */
   modo?: 'enviar' | 'ver' | 'reconfirmar' | 'reverificar'
+  /** Medio ya elegido (en el formulario o antes): el código sale por ahí al abrir. Sin él, se pregunta. */
+  canal?: Canal | null
+  /** Avisa por dónde salió el código, para recordarlo la próxima vez. */
+  onCanal?: (c: Canal) => void
   /** Aviso que se muestra arriba (p. ej. la advertencia del backend al pedir otro código). */
   aviso?: string
   /** A dónde se puede enviar el código (enmascarado), si el backend lo manda; si no, los de la invitación. */
@@ -114,8 +119,15 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
   const canales = (['whatsapp', 'correo'] as const).filter((c) => contactos?.[c])
   const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${contactos?.whatsapp}` : contactos?.correo ?? '')
 
-  const [paso, setPaso] = useState<'canal' | 'codigo' | 'datos'>(() => (verificacion && verificacion.vence > Date.now() ? 'datos' : 'canal'))
-  const [canal, setCanal] = useState<Canal | null>(canales.length === 1 ? canales[0] : null)
+  /**
+   * Medio ya elegido: el de la respuesta (lo que marcó en el formulario) o el recordado. El código va por ahí mismo,
+   * sin volver a preguntar; si no hay ninguno, se pregunta.
+   */
+  const elegido = canales.find((c) => c === (escrito('canal_confirmacion') || canalElegido)) ?? null
+  const [paso, setPaso] = useState<'canal' | 'codigo' | 'datos'>(() => (verificacion && verificacion.vence > Date.now() ? 'datos' : elegido ? 'codigo' : 'canal'))
+  /** Al abrir ya está en el paso del código: falta pedirlo. */
+  const [pedirAlAbrir] = useState(paso === 'codigo')
+  const [canal, setCanal] = useState<Canal | null>(elegido ?? (canales.length === 1 ? canales[0] : null))
   const [otp, setOtp] = useState('')
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -150,6 +162,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
       setOtp('')
       setReenviarEn(r.reenviar_en)
       setUltimoCanal(canal)
+      onCanal?.(canal)
       setPaso('codigo')
     } catch (e) {
       const st = e instanceof ErrorApi ? e.status : 0
@@ -174,6 +187,15 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
       setCargando(false)
     }
   }
+
+  // Con el canal ya elegido en el formulario, el código sale al abrir el modal (una sola vez, aun con StrictMode).
+  const pedidoInicial = useRef(false)
+  useEffect(() => {
+    if (pedidoInicial.current || !pedirAlAbrir) return
+    pedidoInicial.current = true
+    void pedirCodigo()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const verificar = async (valor = otp) => {
     if (!codigo || !canal || !/^\d{6}$/.test(valor) || cargando) return
@@ -304,7 +326,8 @@ export function ModalConfirmarEnvio({ modo = 'enviar', asistencia, respuesta, co
         {paso === 'codigo' && canal && (
           <>
             <p className="mx-auto mt-3 mb-0 max-w-[400px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
-              Escribe el código de {LARGO_OTP} dígitos que enviamos a tu {canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
+              {ultimoCanal || reenviarEn > 0 ? `Escribe el código de ${LARGO_OTP} dígitos que enviamos a tu` : 'Te estamos enviando un código de verificación a tu'}{' '}
+              {canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
               <b className="whitespace-nowrap text-[#8E2A55]">{destino(canal)}</b>.
             </p>
             <div className="mt-4">

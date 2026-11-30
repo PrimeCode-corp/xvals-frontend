@@ -1,4 +1,5 @@
 import { ErrorApi, obtenerInvitacion } from './api'
+import type { Canal } from './api'
 
 /*
  * Datos del invitado: el enlace solo trae un código al azar (`/i/q2V8hX0bW4m1yZr9cT6kLA`), sin datos personales.
@@ -17,6 +18,8 @@ export type DatosInvitado = {
   respuesta?: { asistencia: 'si' | 'no' }
   /** Ya confirmó alguna vez con sus datos: al volver a confirmar no se le piden de nuevo. */
   datosRegistrados?: boolean
+  /** Medio que eligió antes para que le escribamos (código y confirmación), según el backend. */
+  canalPreferido?: Canal
 }
 
 export type EstadoInvitado =
@@ -39,7 +42,7 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
   const codigo = leerCodigo()
   if (!codigo) return { estado: 'sin-datos', motivo: 'sin-codigo' }
   try {
-    const { invitado: i, contacto, respuesta, datos_registrados } = await obtenerInvitacion(codigo)
+    const { invitado: i, contacto, respuesta, datos_registrados, canal_preferido } = await obtenerInvitacion(codigo)
     return {
       estado: 'listo',
       codigo,
@@ -50,6 +53,7 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
         contacto: { whatsapp: contacto?.whatsapp || undefined, correo: contacto?.correo || undefined },
         respuesta: respuesta ? { asistencia: respuesta.asistencia } : undefined,
         datosRegistrados: datos_registrados === true,
+        canalPreferido: canal_preferido === 'whatsapp' || canal_preferido === 'correo' ? canal_preferido : undefined,
       },
     }
   } catch (e) {

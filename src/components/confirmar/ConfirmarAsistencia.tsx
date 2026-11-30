@@ -42,10 +42,11 @@ const FORM_HASTA = 368 + 4 + 336
 /**
  * Alto (sin escalar) del formulario abierto con «¡Ahí estaré!» (medido; actualizarlo si cambian sus campos).
  * Cerrado, con el candado, ya mide esto: al abrirse se despliega dentro y la sección no crece de golpe.
- * En el celular va en confirmar.css (`.xf-movil .xf-form`), con el mismo valor que FORM_ABIERTO_MOVIL.
+ * Incluye el renglón reservado del aviso bajo el botón. En el celular es el caso más alto, el de un menor (el bloque
+ * del tutor ocupa tres renglones), y va también en confirmar.css (`.xf-movil .xf-form`) con el mismo valor.
  */
-const FORM_ABIERTO_PC = 742
-const FORM_ABIERTO_MOVIL = 784
+const FORM_ABIERTO_PC = 773
+const FORM_ABIERTO_MOVIL = 852
 /** La columna derecha queda centrada en el lienzo. */
 const COLUMNA_TOP = (ALTO - ALTO_COLUMNA) / 2
 /**
@@ -345,10 +346,15 @@ const REGLAS: Record<string, (v: string) => string | null> = {
   alergias: (v) => (v.length > 120 ? 'Máximo 120 caracteres' : null),
   mensaje: (v) => (v.length > LARGO_MENSAJE ? `Máximo ${LARGO_MENSAJE} caracteres` : null),
   consentimiento: (v) => (v ? null : 'Necesitamos tu autorización para registrar tu respuesta'),
-  canal_confirmacion: (v) => (v === 'whatsapp' || v === 'correo' ? null : 'Elige dónde quieres recibir tu confirmación'),
+  canal_confirmacion: (v) => (v === 'whatsapp' || v === 'correo' ? null : 'Elige dónde quieres recibir tu código y tu confirmación'),
 }
 /** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
 const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
+/** Medio elegido para recibir el código y la confirmación, por invitación (vea `canalGuardado`). */
+const CLAVE_CANAL = 'xv-canal:'
+function leerCanal(codigo: string | null) {
+  try { return codigo ? localStorage.getItem(CLAVE_CANAL + codigo) : null } catch { return null }
+}
 /** Nombre de cada medio de confirmación. */
 const NOMBRE_CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', correo: 'Correo' }
 
@@ -452,7 +458,7 @@ function Formulario() {
   }
   /**
    * Medios por los que puede recibir la confirmación: los que tiene la invitación (vienen enmascarados).
-   * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido.
+   * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido. Por ahí mismo se le envía el código de verificación.
    */
   const canales = (['whatsapp', 'correo'] as const).filter((c) => inv.contacto?.[c])
   const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${inv.contacto?.whatsapp}` : inv.contacto?.correo ?? '')
@@ -473,6 +479,20 @@ function Formulario() {
   }
 
   const codigo = useCodigoInvitacion()
+  /**
+   * Medio ya elegido para recibir el código y la confirmación: el que marcó en el formulario o con el que pidió un
+   * código antes (se recuerda por invitación en este navegador); si no, el que el backend tiene como preferido (eligió
+   * en otro dispositivo o antes de recordarlo aquí); con un solo medio, ese. Con él, los modales de verificación envían el
+   * código directo; sin él, preguntan por dónde.
+   */
+  const [canalGuardado, setCanalGuardado] = useState<Canal | null>(() => {
+    const guardado = leerCanal(codigo)
+    return canales.find((c) => c === guardado) ?? canales.find((c) => c === inv.canalPreferido) ?? (canales.length === 1 ? canales[0] : null)
+  })
+  const recordarCanal = (c: Canal) => {
+    setCanalGuardado(c)
+    try { if (codigo) localStorage.setItem(CLAVE_CANAL + codigo, c) } catch { /* sin almacenamiento: dura esta visita */ }
+  }
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   /**
    * Envía la respuesta a Django. Los datos bloqueados (los que vinieron de la API) no se envían: Django ya los tiene
@@ -486,6 +506,7 @@ function Formulario() {
   /** Última verificación hecha: sus datos y su canal se siguen mostrando en la tarjeta aunque el permiso ya se haya usado. */
   const [verificada, setVerificada] = useState<Verificacion | null>(null)
   const guardarVerificacion = (v: Verificacion) => {
+    recordarCanal(v.canal)
     setVerificacion(v)
     setVerificada(v)
   }
@@ -697,7 +718,7 @@ function Formulario() {
   /** "No podré asistir" también se verifica con el código antes de registrarse. */
   const confirmarQueNo = (mensaje: string) => {
     setConfirmarNo(null)
-    setPorEnviar({ asistencia: 'no', ...(mensaje ? { mensaje } : {}) })
+    setPorEnviar({ asistencia: 'no', ...(mensaje ? { mensaje } : {}), ...(canalGuardado ? { canal_confirmacion: canalGuardado } : {}) })
   }
 
 
@@ -817,13 +838,13 @@ function Formulario() {
             <p role="alert" className="m-0 mt-1 max-w-[420px] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">{errorEnvio}</p>
           )}
           {reconfirmar && (
-            <ModalConfirmarEnvio modo="reconfirmar" asistencia="si" respuesta={{}} codigo={codigo} verificacion={null}
+            <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="reconfirmar" asistencia="si" respuesta={{}} codigo={codigo} verificacion={null}
               onVerificado={alVerificarReconfirmacion}
               onConfirmar={() => setReconfirmar(false)}
               onVolver={() => setReconfirmar(false)} />
           )}
           {verDatos && (
-            <ModalConfirmarEnvio modo="ver" asistencia={respondida} respuesta={{}} codigo={codigo} verificacion={null}
+            <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="ver" asistencia={respondida} respuesta={{}} codigo={codigo} verificacion={null}
               onVerificado={(v) => {
                 guardarVerificacion(v)
                 if (v.respuesta) setDetalle(v.respuesta)
@@ -940,14 +961,17 @@ function Formulario() {
                 </div>
                 {canales.length > 0 && (
                   <fieldset className="xf-field xf-canales relative m-0 min-w-0 border-0 p-0">
-                    <legend className="xf-label mb-1.5 p-0">¿Dónde recibes tu confirmación? *</legend>
+                    <legend className="xf-label mb-1.5 p-0">¿Dónde te escribimos? <em>(código y confirmación)</em> *</legend>
                     <div className="flex flex-wrap gap-2.5">
                       {canales.map((c) => (
                         <label key={c} className="xf-chip xf-canal">
-                          <input type="radio" name="canal_confirmacion" value={c} required defaultChecked={canales.length === 1}
+                          <input type="radio" name="canal_confirmacion" value={c} required defaultChecked={c === canalGuardado}
                             aria-invalid={errores.canal_confirmacion ? true : undefined}
                             aria-describedby={errores.canal_confirmacion ? 'canal_confirmacion-aviso' : undefined}
-                            onChange={() => revisar('canal_confirmacion', c)}
+                            onChange={() => {
+                              revisar('canal_confirmacion', c)
+                              recordarCanal(c)
+                            }}
                             onFocus={() => setActivo('canal_confirmacion')} onBlur={() => setActivo(null)} />
                           <span>{NOMBRE_CANAL[c]}<small>{destino(c)}</small></span>
                         </label>
@@ -1006,8 +1030,9 @@ function Formulario() {
                     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
                     {estado === 'enviando' ? 'Enviando…' : 'Enviar respuesta'}
                   </button>
-                  {/* En el flujo (no superpuesto): al aparecer, el formulario crece y no pisa el filete del borde */}
-                  <p role="status" aria-live="polite" className={`m-0 font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic ${(faltan && pendientes > 0) || errorEnvio ? 'mt-2' : ''}`}>
+                  {/* En el flujo (no superpuesto, para no pisar el filete del borde), con su renglón siempre reservado:
+                      si apareciera recién con el aviso, la tarjeta crecería y la sección daría un salto. */}
+                  <p role="status" aria-live="polite" className="m-0 mt-2 min-h-[1.25em] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">
                     {faltan && pendientes > 0
                       ? pendientes === 1 ? 'Te falta 1 dato: revisa el campo marcado.' : `Te faltan ${pendientes} datos: revisa los campos marcados.`
                       : errorEnvio}
@@ -1031,7 +1056,7 @@ function Formulario() {
       {/* Modales de "no podré asistir" y de verificación: sirven tanto en el formulario como en la tarjeta de respuesta */}
       {confirmarNo && <ModalNoAsistire onConfirmar={confirmarQueNo} onVolver={volverDelModal} yaConfirmo={respondida === 'si'} />}
       {reverificar && (
-        <ModalConfirmarEnvio modo="reverificar" asistencia={reverificar.datos.asistencia === 'no' ? 'no' : 'si'} respuesta={reverificar.datos}
+        <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="reverificar" asistencia={reverificar.datos.asistencia === 'no' ? 'no' : 'si'} respuesta={reverificar.datos}
           codigo={codigo} verificacion={null} aviso={reverificar.aviso} contacto={reverificar.contacto}
           onVerificado={(v) => {
             guardarVerificacion(v)
@@ -1043,7 +1068,7 @@ function Formulario() {
           onVolver={() => setReverificar(null)} />
       )}
       {porEnviar && (
-        <ModalConfirmarEnvio asistencia={porEnviar.asistencia === 'no' ? 'no' : 'si'} respuesta={porEnviar} codigo={codigo}
+        <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} asistencia={porEnviar.asistencia === 'no' ? 'no' : 'si'} respuesta={porEnviar} codigo={codigo}
           verificacion={verificacion} onVerificado={guardarVerificacion}
           onVolver={() => {
             // Si se arrepiente de "no podré asistir", vuelve a como estaba (con el lazo, si seguía atado).
