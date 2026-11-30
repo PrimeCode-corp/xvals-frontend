@@ -184,7 +184,7 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
   `null`; el último `canal_confirmacion` que envió. El frontend manda el código por ahí sin volver a preguntar.
 - `respuesta` es `null` si aún no respondió. Si ya respondió, el frontend **no muestra el formulario**: muestra
   "Asistencia confirmada" (o "Respuesta registrada" si dijo que no) con su nombre completo, la fecha del evento,
-  un botón **Ver mis datos** (pide el OTP) y **Editar mi respuesta** (abre WhatsApp con soporte).
+  un botón **Ver mis datos** (pide el OTP) y **Editar mis datos** (abre WhatsApp con soporte), debajo de "Ver mis datos".
 - Aquí solo va `asistencia` y la fecha: la edad, las alergias y el mensaje llegan **después del OTP** (ver 4).
 - `invitado`: el frontend los muestra como dedicatoria ("Invitación para …"). Si `nombres` o `ap_paterno` vienen
   vacíos, el formulario los pide (y llegan en el `POST`, ver 5.1).
@@ -376,7 +376,7 @@ confirmación a tu …" solo con `enviada: true`. Sin ese campo, supone el medio
 - **De "no" a "si":** el enlace "Editar mi respuesta" lo devuelve al formulario y puede confirmar asistencia.
 - **De "si" a "no":** en la tarjeta "Asistencia confirmada" hay un botón **No podré asistir** (con modal de
   confirmación y mensaje opcional).
-- **Otros cambios** (edad, alergias, etc. de alguien que ya confirmó): "Editar mi respuesta" abre WhatsApp con
+- **Otros cambios** (edad, alergias, etc. de alguien que ya confirmó): "Editar mis datos" abre WhatsApp con
   soporte (+51 965 938 082) y soporte los cambia desde el admin.
 
 Ambos cambios pasan por el OTP (si el token sigue vigente no se pide otro) y llegan como un nuevo `POST`, que se

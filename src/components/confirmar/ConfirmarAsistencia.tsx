@@ -726,6 +726,15 @@ function Formulario() {
   const esquina = (transform: string, pos: string) => (
     <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`absolute size-[46px] ${pos}`} style={{ transform }} />
   )
+  /** Ya confirmó: sus datos los corrige soporte (WhatsApp con el mensaje ya escrito). */
+  const editarDatos = (
+    <a target="_blank" rel="noopener noreferrer"
+      href={enlaceSoporte(nombreInvitado(inv) || 'un invitado', codigo,
+        `Quiero editar mis datos de la invitación a los XV años de ${QUINCEANERA.nombre}: `)}
+      className="font-cinzel text-[11px] font-bold tracking-[.14em] text-[#9E3561] underline underline-offset-4 hover:text-[#6B1838]">
+      Editar mis datos
+    </a>
+  )
 
   return (
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
@@ -775,7 +784,8 @@ function Formulario() {
             </p>
           )}
 
-          {/* Datos: solo tras verificar con código; se muestran aquí mismo */}
+          {/* Datos: solo tras verificar con código; se muestran aquí mismo. "Editar mis datos" va debajo de "Ver mis
+              datos" (o de la ficha, si ya los ve): los cambios los hace soporte (WhatsApp con el mensaje ya escrito). */}
           {verificada ? (
             <div className="w-full max-w-[380px]" style={{ animation: 'fIn .5s ease both' }}>
               <Ficha compacta>
@@ -788,6 +798,7 @@ function Formulario() {
                 {detalle?.alergias && <Renglon etiqueta="Alergias" valor={detalle.alergias} />}
                 {detalle?.mensaje && <Renglon etiqueta="Mensaje" valor={`“${detalle.mensaje}”`} />}
               </Ficha>
+              {respondida === 'si' && <div className="mt-2">{editarDatos}</div>}
             </div>
           ) : (
             <div className="mt-1 flex flex-col items-center gap-1">
@@ -798,15 +809,14 @@ function Formulario() {
                 </svg>
                 Ver mis datos
               </button>
+              {respondida === 'si' && <div className="mt-1">{editarDatos}</div>}
               <span className="xh-nota font-cormorant text-[14px] text-[#8A5A6E] italic">Por seguridad, te enviaremos un código para verificar que eres tú.</span>
             </div>
           )}
 
-          {/* Cambiar la respuesta:
-              - dijo que no: "¡Sí podré asistir!". Si ya tiene datos registrados pide el código y confirma (sin formulario);
-                si nunca los dio, abre el formulario con «¡Ahí estaré!» ya elegido, sin código hasta enviarlo;
-              - ya confirmó asistencia: los cambios los hace soporte (WhatsApp con el mensaje ya escrito). */}
-          {respondida === 'no' ? (
+          {/* Dijo que no: "¡Sí podré asistir!". Si ya tiene datos registrados pide el código y confirma (sin formulario);
+              si nunca los dio, abre el formulario con «¡Ahí estaré!» ya elegido, sin código hasta enviarlo. */}
+          {respondida === 'no' && (
             <div className="mt-2 flex flex-col items-center gap-1.5">
               <button type="button" onClick={siPodreAsistir} disabled={estado === 'enviando'}
                 className="xf-btn h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
@@ -819,13 +829,6 @@ function Formulario() {
                   : 'Completa tus datos para confirmar tu asistencia.'}
               </span>
             </div>
-          ) : (
-            <a target="_blank" rel="noopener noreferrer"
-              href={enlaceSoporte(nombreInvitado(inv) || 'un invitado', codigo,
-                `Quiero cambiar mi respuesta de asistencia a los XV años de ${QUINCEANERA.nombre} (ahora figura: asistiré).`)}
-              className="mt-2 font-cinzel text-[11px] font-bold tracking-[.14em] text-[#9E3561] underline underline-offset-4 hover:text-[#6B1838]">
-              Editar mi respuesta
-            </a>
           )}
           {/* Ya confirmó pero ya no podrá ir: confirma en el modal y se verifica con código si su verificación venció */}
           {respondida === 'si' && (
