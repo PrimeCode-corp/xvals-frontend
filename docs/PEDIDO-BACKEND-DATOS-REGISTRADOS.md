@@ -2,6 +2,8 @@
 
 **Para:** backend `b-XVals` · **De:** frontend de la invitación (`xvals-frontend`) · **Fecha:** 28/11/2026
 
+**Estado:** implementado por el backend el 30/11/2026. Vea `docs/RESPUESTA-PEDIDOS-INVITACION.md`.
+
 ## Qué queremos
 
 Un invitado confirma ("¡Ahí estaré!") con sus datos, después marca "No podré asistir" y luego vuelve a confirmar. La
@@ -66,5 +68,5 @@ El simulador del frontend (`src/api.ts`, sin `VITE_API_URL`) ya se comporta así
 navegador recorre los tres casos: confirmar → "no" → confirmar en la misma visita; lo mismo recargando el enlace; y un
 invitado que solo dijo "no", al que sí se le abre el formulario.
 
-Mientras el backend no envíe `datos_registrados`, el frontend lo trata como `false`: quien vuelva otro día verá el
-formulario, como hasta ahora.
+Si `datos_registrados` no llega, el frontend lo trata como `false`: quien vuelva otro día verá el formulario. Ya
+implementado por el backend: la marca temporal que el frontend guardaba en el navegador se quitó.

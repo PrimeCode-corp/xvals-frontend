@@ -355,6 +355,7 @@ const CLAVE_CANAL = 'xv-canal:'
 function leerCanal(codigo: string | null) {
   try { return codigo ? localStorage.getItem(CLAVE_CANAL + codigo) : null } catch { return null }
 }
+
 /** Nombre de cada medio de confirmación. */
 const NOMBRE_CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', correo: 'Correo' }
 
@@ -521,6 +522,13 @@ function Formulario() {
   } | null>(null)
   /** Ya respondió: al volver a abrir el enlace (viene de la API) o recién ahora. */
   const [respondida, setRespondida] = useState<'si' | 'no' | null>(inv.respuesta?.asistencia ?? null)
+  /**
+   * Medio para el código en los modales. Quien ya respondió eligió uno, aunque no lo sepamos aquí (respondió en otro
+   * dispositivo o app, que no comparten lo guardado, y el backend aún no devuelve `canal_preferido`): no se le vuelve
+   * a preguntar; se usa WhatsApp (o el único medio) y desde el código puede pasarse al otro. No se envía como
+   * `canal_confirmacion`: no cambia su preferencia en el backend.
+   */
+  const canalCodigo = canalGuardado ?? (respondida ? (canales.includes('whatsapp') ? 'whatsapp' : canales[0] ?? null) : null)
   /** Detalle de su respuesta (edad, alergias, mensaje): lo conocemos al enviarla o tras verificar. */
   const [detalle, setDetalle] = useState<DetalleRespuesta | null>(null)
   const [verDatos, setVerDatos] = useState(false)
@@ -592,6 +600,8 @@ function Formulario() {
       // docs/PEDIDO-BACKEND-CANAL-CONFIRMACION.md); si aún no lo informa, el medio elegido o el del código.
       const pedido = respuesta.canal_confirmacion === 'whatsapp' || respuesta.canal_confirmacion === 'correo' ? respuesta.canal_confirmacion : null
       setCanalAviso(r?.confirmacion ? (r.confirmacion.enviada ? r.confirmacion.canal : null) : (pedido ?? verificada?.canal ?? null))
+      // Por donde le llegó la confirmación es su medio de ahí en adelante.
+      if (r?.confirmacion?.enviada) recordarCanal(r.confirmacion.canal)
       setEstado('enviado')
       setRespondida(respuesta.asistencia)
       if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
@@ -614,6 +624,11 @@ function Formulario() {
           ? (e.datos.contacto as { whatsapp?: string | null; correo?: string | null })
           : undefined
         setReverificar({ datos, aviso: aviso ?? 'Para enviar tu respuesta necesitamos verificar otra vez que eres tú.', contacto })
+      } else if (e instanceof ErrorApi && e.status === 409 && respuesta.asistencia === 'si') {
+        // Ya estaba confirmada (p. ej. confirmó desde otro dispositivo): no es un error, se muestra como confirmada.
+        setRespondida('si')
+        setDetalle(null)
+        if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
       } else if (e instanceof ErrorApi && e.status === 400 && respuesta.asistencia === 'si' && !respuesta.edad) {
         // Se intentó reutilizar sus datos y Django no los tiene: se le piden en el formulario.
         volverAResponder()
@@ -683,6 +698,14 @@ function Formulario() {
     onChange: (e: { currentTarget: { value: string } }) => { if (errores[campo]) revisar(campo, e.currentTarget.value) },
   })
 
+  /**
+   * Con una verificación aún vigente la respuesta se envía directo; si no, se abre el modal del código, que al
+   * verificarse la envía. En ningún caso se pide otra confirmación: la tarjeta muestra después sus datos.
+   */
+  const enviarOVerificar = (datos: Record<string, FormDataEntryValue>) => {
+    if (verificacion && verificacion.vence > Date.now()) void registrar(datos, verificacion.token)
+    else setPorEnviar(datos)
+  }
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
@@ -707,7 +730,7 @@ function Formulario() {
       return
     }
     setFaltan(false)
-    setPorEnviar(Object.fromEntries(datos))
+    enviarOVerificar(Object.fromEntries(datos))
   }
   const pendientes = Object.keys(errores).length
 
@@ -718,7 +741,7 @@ function Formulario() {
   /** "No podré asistir" también se verifica con el código antes de registrarse. */
   const confirmarQueNo = (mensaje: string) => {
     setConfirmarNo(null)
-    setPorEnviar({ asistencia: 'no', ...(mensaje ? { mensaje } : {}), ...(canalGuardado ? { canal_confirmacion: canalGuardado } : {}) })
+    enviarOVerificar({ asistencia: 'no', ...(mensaje ? { mensaje } : {}), ...(canalGuardado ? { canal_confirmacion: canalGuardado } : {}) })
   }
 
 
@@ -842,19 +865,17 @@ function Formulario() {
             <p role="alert" className="m-0 mt-1 max-w-[420px] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">{errorEnvio}</p>
           )}
           {reconfirmar && (
-            <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="reconfirmar" asistencia="si" respuesta={{}} codigo={codigo} verificacion={null}
+            <ModalConfirmarEnvio canal={canalCodigo} onCanal={recordarCanal} modo="reconfirmar" respuesta={{}} codigo={codigo}
               onVerificado={alVerificarReconfirmacion}
-              onConfirmar={() => setReconfirmar(false)}
               onVolver={() => setReconfirmar(false)} />
           )}
           {verDatos && (
-            <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="ver" asistencia={respondida} respuesta={{}} codigo={codigo} verificacion={null}
+            <ModalConfirmarEnvio canal={canalCodigo} onCanal={recordarCanal} modo="ver" respuesta={{}} codigo={codigo}
               onVerificado={(v) => {
                 guardarVerificacion(v)
                 if (v.respuesta) setDetalle(v.respuesta)
                 setVerDatos(false)
               }}
-              onConfirmar={() => setVerDatos(false)}
               onVolver={() => setVerDatos(false)} />
           )}
         </div>
@@ -1060,27 +1081,27 @@ function Formulario() {
       {/* Modales de "no podré asistir" y de verificación: sirven tanto en el formulario como en la tarjeta de respuesta */}
       {confirmarNo && <ModalNoAsistire onConfirmar={confirmarQueNo} onVolver={volverDelModal} yaConfirmo={respondida === 'si'} />}
       {reverificar && (
-        <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} modo="reverificar" asistencia={reverificar.datos.asistencia === 'no' ? 'no' : 'si'} respuesta={reverificar.datos}
-          codigo={codigo} verificacion={null} aviso={reverificar.aviso} contacto={reverificar.contacto}
+        <ModalConfirmarEnvio canal={canalCodigo} onCanal={recordarCanal} modo="reverificar" respuesta={reverificar.datos}
+          codigo={codigo} aviso={reverificar.aviso} contacto={reverificar.contacto}
           onVerificado={(v) => {
             guardarVerificacion(v)
             const { datos } = reverificar
             setReverificar(null)
             void registrar(datos, v.token)
           }}
-          onConfirmar={() => setReverificar(null)}
           onVolver={() => setReverificar(null)} />
       )}
       {porEnviar && (
-        <ModalConfirmarEnvio canal={canalGuardado} onCanal={recordarCanal} asistencia={porEnviar.asistencia === 'no' ? 'no' : 'si'} respuesta={porEnviar} codigo={codigo}
-          verificacion={verificacion} onVerificado={guardarVerificacion}
+        <ModalConfirmarEnvio canal={canalCodigo} onCanal={recordarCanal} respuesta={porEnviar} codigo={codigo}
+          onVerificado={(v) => {
+            // Verificado: se envía sin otra confirmación y se cierra; la tarjeta muestra sus datos.
+            guardarVerificacion(v)
+            void registrar(porEnviar, v.token)
+            setPorEnviar(null)
+          }}
           onVolver={() => {
             // Si se arrepiente de "no podré asistir", vuelve a como estaba (con el lazo, si seguía atado).
             if (porEnviar.asistencia === 'no') setAsiste(lazo === 'suelto' ? true : null)
-            setPorEnviar(null)
-          }}
-          onConfirmar={(token) => {
-            void registrar(porEnviar, token)
             setPorEnviar(null)
           }} />
       )}

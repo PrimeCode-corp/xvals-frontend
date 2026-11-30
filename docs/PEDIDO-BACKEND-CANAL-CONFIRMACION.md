@@ -2,6 +2,8 @@
 
 **Para:** backend `b-XVals` · **De:** frontend de la invitación (`xvals-frontend`) · **Fecha:** 29/11/2026
 
+**Estado:** implementado por el backend el 30/11/2026. Vea `docs/RESPUESTA-PEDIDOS-INVITACION.md`.
+
 ## Qué queremos
 
 Hoy la confirmación se envía por el **mismo canal con el que el invitado verificó el código** (OTP). Queremos que

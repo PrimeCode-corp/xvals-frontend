@@ -35,15 +35,15 @@ export type InvitacionApi = {
   /** Si ya respondió: qué respondió (sin más detalles; esos llegan tras verificar). null si aún no responde. */
   respuesta: { asistencia: 'si' | 'no'; registrada: string } | null
   /**
-   * Ya confirmó alguna vez con sus datos (edad, consentimiento…). Pedido al backend en
-   * docs/PEDIDO-BACKEND-DATOS-REGISTRADOS.md: con `true`, un "si" sin esos campos reutiliza los de su última confirmación.
-   * Ausente = el backend aún no lo implementa (se trata como `false`).
+   * Ya confirmó alguna vez con sus datos (una respuesta "si" con edad); un "no" posterior no lo borra. Con `true`, un
+   * "si" sin esos campos reutiliza los de su última confirmación (docs/RESPUESTA-PEDIDOS-INVITACION.md, puntos 1 y 2).
+   * Ausente se trata como `false`.
    */
   datos_registrados?: boolean
   /**
-   * Medio que eligió para que le escribamos (el último `canal_confirmacion` que envió). Pedido en
-   * docs/PEDIDO-BACKEND-CANAL-PREFERIDO.md: con él, el código sale por ahí sin volver a preguntar,
-   * también en otro dispositivo. Ausente o null = no lo sabemos (se pregunta).
+   * Medio que eligió para que le escribamos: el último `canal_confirmacion` que envió o, si no hay, el canal con el
+   * que verificó su última respuesta (docs/RESPUESTA-PEDIDOS-INVITACION.md, punto 5). Con él, el código sale por ahí
+   * sin volver a preguntar, también en otro dispositivo. null = aún no responde (se pregunta).
    */
   canal_preferido?: Canal | null
 }
@@ -119,12 +119,15 @@ const sim = { intentos: 5, enviadoEn: 0, canal: null as Canal | null, anulado: f
 const CLAVE_SIM = `xv-sim-respuesta-${CODIGO_PRUEBA}`
 /** Datos de su última confirmación ("si"), como los guarda Django para reutilizarlos. */
 const CLAVE_SIM_SI = `xv-sim-ultima-confirmacion-${CODIGO_PRUEBA}`
+/** Su `canal_preferido`: el último `canal_confirmacion` que envió (una respuesta sin él no lo cambia). */
+const CLAVE_SIM_CANAL = `xv-sim-canal-preferido-${CODIGO_PRUEBA}`
 /** Modo debug (VITE_DEBUG=true en el .env): habilita herramientas de prueba como `&reiniciar`. */
 export const DEBUG = import.meta.env.VITE_DEBUG === 'true'
 // Debug: `&reiniciar` en el enlace borra la respuesta de prueba guardada en este navegador.
 if (DEBUG && new URLSearchParams(window.location.search).has('reiniciar')) {
   localStorage.removeItem(CLAVE_SIM)
   localStorage.removeItem(CLAVE_SIM_SI)
+  localStorage.removeItem(CLAVE_SIM_CANAL)
 }
 const leer = (clave: string): RespuestaApi | null => {
   try { return JSON.parse(localStorage.getItem(clave) ?? 'null') as RespuestaApi | null } catch { return null }
@@ -145,7 +148,8 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       contacto: { whatsapp: enmascararCelular(PRUEBA.telefono), correo: enmascararCorreo(PRUEBA.correo) },
       respuesta: guardada ? { asistencia: guardada.asistencia, registrada: String(guardada.registrada ?? '') } : null,
       datos_registrados: !!leer(CLAVE_SIM_SI),
-      canal_preferido: guardada?.canal_confirmacion ?? null,
+      // Sin preferencia guardada, el canal con el que verificó su última respuesta.
+      canal_preferido: guardada ? ((localStorage.getItem(CLAVE_SIM_CANAL) as Canal | null) ?? guardada.verificado_por ?? null) : null,
     } as T
   }
   if (paso === 'otp' && !accion) {
@@ -191,21 +195,25 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
   }
   let nueva = cuerpo as RespuestaApi
   if (nueva.asistencia === 'si') {
-    if (guardada?.asistencia === 'si') throw new ErrorApi(409, { error: 'Ya confirmaste tu asistencia.' })
+    if (guardada?.asistencia === 'si') throw new ErrorApi(409, { error: 'Tu asistencia ya está confirmada.' })
     // Un "si" sin edad reutiliza los datos de su última confirmación (lo que se pidió a Django).
     const anterior = leer(CLAVE_SIM_SI)
     if (!nueva.edad) {
-      if (!anterior) throw new ErrorApi(400, { errores: { edad: ['Ingresa tu edad.'] } })
-      nueva = { ...anterior, ...nueva }
+      if (!anterior) throw new ErrorApi(400, { edad: ['Ingresa una edad entre 1 y 120.'] })
+      // El canal no se hereda de esa confirmación: sigue la regla de abajo (elegido → preferido → código).
+      const { canal_confirmacion: _, ...datosAnteriores } = anterior
+      nueva = { ...datosAnteriores, ...nueva }
     }
     localStorage.setItem(CLAVE_SIM_SI, JSON.stringify(nueva))
   }
   // Conserva el apellido materno ya escrito si la nueva respuesta no lo trae (p. ej. al cambiar a "no asistiré").
-  localStorage.setItem(CLAVE_SIM, JSON.stringify({ ap_materno: guardada?.ap_materno, ...nueva, registrada: new Date().toISOString() }))
+  localStorage.setItem(CLAVE_SIM, JSON.stringify({ ap_materno: guardada?.ap_materno, ...nueva, verificado_por: sim.canal, registrada: new Date().toISOString() }))
   sim.permiso = false
   // Debug: con `xv-sim-sin-otp-vigente` en localStorage no avisa (para probar el camino del 401 con pedir_otp).
-  // Confirmación por el medio elegido; si no eligió (p. ej. "no asistiré"), por el del código.
-  const canal = nueva.canal_confirmacion === 'whatsapp' || nueva.canal_confirmacion === 'correo' ? nueva.canal_confirmacion : sim.canal
+  // Confirmación por el medio elegido (queda como preferido); si no eligió, por el preferido y si no, por el del código.
+  const elegido = nueva.canal_confirmacion === 'whatsapp' || nueva.canal_confirmacion === 'correo' ? nueva.canal_confirmacion : null
+  if (elegido) localStorage.setItem(CLAVE_SIM_CANAL, elegido)
+  const canal = elegido ?? (localStorage.getItem(CLAVE_SIM_CANAL) as Canal | null) ?? sim.canal
   const confirmacion = canal ? { canal, enviada: true } : null
   return (localStorage.getItem('xv-sim-sin-otp-vigente') ? { success: true, confirmacion } : { success: true, otp_vigente: false, confirmacion }) as T
 }

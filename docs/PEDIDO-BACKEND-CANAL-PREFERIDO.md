@@ -2,6 +2,8 @@
 
 **Para:** backend `b-XVals` · **De:** frontend de la invitación (`xvals-frontend`) · **Fecha:** 30/11/2026
 
+**Estado:** implementado por el backend el 30/11/2026. Vea `docs/RESPUESTA-PEDIDOS-INVITACION.md`.
+
 ## Qué queremos
 
 Que `GET /api/invitacion/<token>/` devuelva un campo nuevo, **`canal_preferido`**: el medio (`"whatsapp"` o

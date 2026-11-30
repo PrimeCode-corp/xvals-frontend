@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent as KeyboardEventReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { API_SIMULADA, ErrorApi, OTP_PRUEBA, enviarOtp, verificarOtp, type Canal, type VerificacionApi } from '../../api'
-import { EVENTO, QUINCEANERA, SOPORTE } from '../../datos'
+import { QUINCEANERA } from '../../datos'
 import { BotonSoporte } from './BotonSoporte'
-import { enlaceSoporte, telefonoVisible } from './soporte'
+import { enlaceSoporte } from './soporte'
 import { nombreInvitado } from '../../invitacion'
 import { useInvitado } from '../../store/invitado'
 import { img } from '../hero/assets'
 import { conf } from './assets'
 import { Brillo } from '../hero/Decor'
-import { Ficha, Renglon } from './Ficha'
 
 /** Verificación vigente: el permiso para responder y los datos completos del invitado. */
 export type Verificacion = VerificacionApi & { vence: number; /** Por dónde se verificó (y se envía la confirmación). */ canal: Canal }
@@ -77,17 +76,17 @@ function CasillasOtp({ valor, onCambio, invalido, describedBy }: { valor: string
 }
 
 /**
- * Confirmación final, en tres pasos:
- *  1. Elegir dónde recibir el código de verificación (WhatsApp o correo, enmascarados; solo los que existan).
- *     Si ya hay un medio elegido (el del formulario o el recordado de antes), el código sale por ahí al abrir y se salta este paso.
- *  2. Escribir el código.
- *  3. Ver los datos completos (DNI, correo, teléfono) y confirmar.
+ * Verificación por código antes de responder o de ver sus datos:
+ *  1. Elegir dónde recibir el código (WhatsApp o correo, enmascarados; solo los que existan). Si ya hay un medio
+ *     elegido (el del formulario o el recordado de antes), el código sale por ahí al abrir y se salta este paso.
+ *  2. Escribir el código. Al verificarse, el padre cierra el modal y sigue: envía la respuesta sin otra confirmación
+ *     y la tarjeta de la sección muestra sus datos completos (DNI, correo, teléfono).
  * Así, quien solo tenga el enlace no puede ver esos datos ni responder por el invitado.
  */
-export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCanal, asistencia, respuesta, codigo, verificacion, aviso, contacto, onVerificado, onConfirmar, onVolver }: {
+export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCanal, respuesta, codigo, aviso, contacto, onVerificado, onVolver }: {
   /**
-   * 'enviar': verificar y luego confirmar el envío con sus datos a la vista.
-   * Solo verificar (al verificar, el padre cierra el modal y sigue): 'ver' para mostrar sus datos,
+   * Para qué se verifica (cambia el texto): 'enviar' su respuesta del formulario o de "No podré asistir",
+   * 'ver' para mostrar sus datos,
    * 'reconfirmar' para volver a confirmar su asistencia después de haber dicho que no, 'reverificar' para reenviar
    * una respuesta cuyo permiso ya se usó o venció (401 con `pedir_otp`).
    */
@@ -100,21 +99,15 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   aviso?: string
   /** A dónde se puede enviar el código (enmascarado), si el backend lo manda; si no, los de la invitación. */
   contacto?: { whatsapp?: string | null; correo?: string | null }
-  asistencia: 'si' | 'no'
-  /** Lo que se va a enviar (para mostrar el apellido materno y la edad que escribió). */
+  /** Lo que se va a enviar (de ahí sale el medio que eligió en el formulario). */
   respuesta: Record<string, FormDataEntryValue>
   codigo: string | null
-  /** Verificación previa aún vigente (p. ej. si edita su respuesta): salta directo a los datos. */
-  verificacion: Verificacion | null
   onVerificado: (v: Verificacion) => void
-  onConfirmar: (token: string) => void
   onVolver: () => void
 }) {
   const inv = useInvitado()
   const nombre = nombreInvitado(inv) || 'un invitado'
   const escrito = (campo: string) => String(respuesta[campo] ?? '').trim()
-  const nombreCompleto = [inv.nombres, inv.apPaterno, escrito('ap_materno') || inv.apMaterno].filter(Boolean).join(' ')
-  const edad = escrito('edad')
   const contactos = contacto ?? inv.contacto
   const canales = (['whatsapp', 'correo'] as const).filter((c) => contactos?.[c])
   const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${contactos?.whatsapp}` : contactos?.correo ?? '')
@@ -124,7 +117,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
    * sin volver a preguntar; si no hay ninguno, se pregunta.
    */
   const elegido = canales.find((c) => c === (escrito('canal_confirmacion') || canalElegido)) ?? null
-  const [paso, setPaso] = useState<'canal' | 'codigo' | 'datos'>(() => (verificacion && verificacion.vence > Date.now() ? 'datos' : elegido ? 'codigo' : 'canal'))
+  const [paso, setPaso] = useState<'canal' | 'codigo'>(elegido ? 'codigo' : 'canal')
   /** Al abrir ya está en el paso del código: falta pedirlo. */
   const [pedirAlAbrir] = useState(paso === 'codigo')
   /**
@@ -211,7 +204,6 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
     try {
       const r = await verificarOtp(codigo, canal, valor)
       onVerificado({ ...r, canal, vence: Date.now() + r.expira_en * 1000 })
-      if (modo === 'enviar') setPaso('datos')
     } catch (e) {
       const st = e instanceof ErrorApi ? e.status : 0
       const quedan = e instanceof ErrorApi ? Number(e.datos.intentos_restantes) : NaN
@@ -234,15 +226,8 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
       {error}
     </p>
   )
-  const compromiso =
-    asistencia === 'si' ? (
-      <>Al confirmar, te comprometes a acompañar a {QUINCEANERA.nombre} el <b className="text-[#8E2A55]">{EVENTO.diaSemana.toLowerCase()} {EVENTO.dia} de {EVENTO.mes}</b> a
-        las <b className="text-[#8E2A55]">{EVENTO.hora}</b> en <b className="text-[#8E2A55]">{EVENTO.lugar}</b>. La familia reservará tu lugar contando contigo.</>
-    ) : (
-      <>Registraremos que <b className="text-[#8E2A55]">no asistirás</b> a los XV años de {QUINCEANERA.nombre}.</>
-    )
-  /** Solo verificar ('ver', 'reconfirmar'): 2 pasos; enviar: 3 (el último, revisar y confirmar). */
-  const pasos = ([...(sinElegirCanal ? [] : ['canal']), 'codigo', ...(modo === 'enviar' ? ['datos'] : [])] as const) as readonly ('canal' | 'codigo' | 'datos')[]
+  /** Elegir el medio (si no se sabe) y escribir el código; con un solo paso no se muestra el indicador. */
+  const pasos: readonly ('canal' | 'codigo')[] = sinElegirCanal ? ['codigo'] : ['canal', 'codigo']
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px]" style={{ animation: 'fIn .25s ease both' }}
@@ -260,7 +245,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
         {esquina('scale(-1,-1)', 'right-2.5 bottom-2.5')}
 
         <h3 id="envio-titulo" className="m-0 font-pinyon text-[38px] leading-[1.1] max-sm:text-[33px] font-normal text-[#8E2A55]">
-          {paso === 'datos' ? (asistencia === 'si' ? '¿Confirmas tu asistencia?' : '¿Confirmas tu respuesta?') : 'Verifica que eres tú'}
+          Verifica que eres tú
         </h3>
         <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto mt-0.5 h-[24px] w-[170px]" />
 
@@ -272,7 +257,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
           ))}
         </ol>}
 
-        {aviso && paso !== 'datos' && (
+        {aviso && (
           <p role="alert" className="mx-auto mt-3 mb-0 flex max-w-[400px] items-start justify-center gap-1.5 rounded-[6px] border border-[#E8C9A0] bg-[#FDF5E6] px-3 py-2 font-cormorant text-[15.5px] leading-snug font-semibold text-[#7A4B12]">
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" className="mt-0.5 flex-none"><path d="M12 3 2 21h20L12 3z" fill="#C8913A" /><path d="M12 10v5M12 17.6v.2" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /></svg>
             {aviso}
@@ -370,43 +355,6 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
           </>
         )}
 
-        {paso === 'datos' && verificacion && (
-          <>
-            <p className="mx-auto mt-3 mb-0 max-w-[400px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">{compromiso}</p>
-            <Ficha>
-              {/* El nombre completo va centrado, como el destinatario de una tarjeta (en un renglón no cabe) */}
-              {nombreCompleto && (
-                <div className="mb-1 border-b border-[#EBD7C4] pb-2.5 text-center">
-                  <dt className="sr-only">Nombre</dt>
-                  <dd className="m-0 font-cormorant text-[21px] leading-tight font-bold text-[#4A2235]">{nombreCompleto}</dd>
-                </div>
-              )}
-              {edad && <Renglon etiqueta="Edad" valor={`${edad} ${edad === '1' ? 'año' : 'años'}`} />}
-              {verificacion.datos.tipo_doc && verificacion.datos.documento && <Renglon etiqueta={verificacion.datos.tipo_doc} valor={verificacion.datos.documento} />}
-              {verificacion.datos.correo && <Renglon etiqueta="Correo" valor={verificacion.datos.correo} />}
-              {verificacion.datos.telefono && (
-                <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificacion.datos.telefono)} />
-              )}
-              {(escrito('canal_confirmacion') === 'whatsapp' || escrito('canal_confirmacion') === 'correo') && (
-                <Renglon etiqueta="Confirmación por" valor={escrito('canal_confirmacion') === 'whatsapp' ? 'WhatsApp' : 'Correo'} />
-              )}
-            </Ficha>
-            <p className="mx-auto mt-4 mb-0 max-w-[380px] font-cormorant text-[15px] leading-snug text-[#7A5566] italic">
-              ¿Algún dato no es correcto? Escríbenos al <span className="whitespace-nowrap not-italic">{SOPORTE.telefono}</span> y lo corregimos.
-            </p>
-            <a target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-cormorant text-[17px] font-bold text-[#B23A64] underline underline-offset-3 hover:text-[#8E2A55]"
-              href={enlaceSoporte(nombre, codigo, `Quiero corregir un dato de mi invitación a los XV años de ${QUINCEANERA.nombre}: `)}>
-              Corregir
-            </a>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button type="button" onClick={onVolver} className={BOTON_SECUNDARIO}>Volver</button>
-              <button type="button" onClick={() => onConfirmar(verificacion.token)} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
-                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z" fill="currentColor" /></svg>
-                {asistencia === 'si' ? 'Sí, confirmo' : 'No podré asistir'}
-              </button>
-            </div>
-          </>
-        )}
         </div>
       </div>
     </div>,
