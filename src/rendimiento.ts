@@ -4,7 +4,7 @@
  * los cuadros por segundo, los cuadros perdidos, las tareas largas y en qué se fue el tiempo de los cuadros
  * lentos. Sirve para ver por qué se entrecorta en un teléfono concreto (p. ej. en el visor de WhatsApp) sin
  * conectarlo a un computador. Se carga aparte (import dinámico): si no se activa, no se descarga.
- * TODO: limitarlo a VITE_DEBUG=true cuando termine el diagnóstico.
+ * Solo con VITE_DEBUG=true (vea rendimiento-gesto.ts).
  */
 
 import { alDesplazar, DESPLAZA_DENTRO, posicionScroll } from './desplazamiento'

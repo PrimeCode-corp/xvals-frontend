@@ -12,7 +12,7 @@ iniciarDiagnostico()
 prepararDesplazamiento()
 // Alto de pantalla fijo (--alto-pantalla): que ocultar la barra del visor de WhatsApp no redibuje todo.
 fijarAltoPantalla()
-// Diagnóstico de rendimiento: tras el gesto secreto (5 toques o clics al botón de sonido).
+// Diagnóstico de rendimiento (solo con VITE_DEBUG=true): tras el gesto secreto (5 toques o clics al botón de sonido).
 // El panel se descarga aparte, solo si se pide (vea src/rendimiento-gesto.ts).
 iniciarRendimientoSiCorresponde()
 

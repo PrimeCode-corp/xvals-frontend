@@ -5,11 +5,12 @@ import { estaSilenciado, silenciar } from './sonidos'
 export function BotonSonido() {
   const [mudo, setMudo] = useState(estaSilenciado)
 
-  // Gesto secreto: 5 toques seguidos (en menos de 3 s) activan o quitan el panel de rendimiento.
+  // Gesto secreto (solo con VITE_DEBUG=true): 5 toques seguidos (en menos de 3 s) activan o quitan el panel de rendimiento.
   const toques = useRef<number[]>([])
   const alternar = () => {
     silenciar(!mudo)
     setMudo(!mudo)
+    if (import.meta.env.VITE_DEBUG !== 'true') return
     const ahora = performance.now()
     toques.current = [...toques.current.filter((t) => ahora - t < 3000), ahora]
     if (toques.current.length >= 5) {
