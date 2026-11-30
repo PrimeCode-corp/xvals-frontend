@@ -461,7 +461,7 @@ function Formulario() {
    * Medios por los que puede recibir la confirmación: los que tiene la invitación (vienen enmascarados).
    * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido. Por ahí mismo se le envía el código de verificación.
    */
-  const canales = (['whatsapp', 'correo'] as const).filter((c) => inv.contacto?.[c])
+  const canales = (['correo', 'whatsapp'] as const).filter((c) => inv.contacto?.[c])
   const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${inv.contacto?.whatsapp}` : inv.contacto?.correo ?? '')
 
   const elegir = (valor: boolean) => {

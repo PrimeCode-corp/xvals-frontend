@@ -109,7 +109,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   const nombre = nombreInvitado(inv) || 'un invitado'
   const escrito = (campo: string) => String(respuesta[campo] ?? '').trim()
   const contactos = contacto ?? inv.contacto
-  const canales = (['whatsapp', 'correo'] as const).filter((c) => contactos?.[c])
+  const canales = (['correo', 'whatsapp'] as const).filter((c) => contactos?.[c])
   const destino = (c: Canal) => (c === 'whatsapp' ? `+51 ${contactos?.whatsapp}` : contactos?.correo ?? '')
 
   /**
