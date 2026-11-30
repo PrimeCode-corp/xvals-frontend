@@ -832,9 +832,10 @@ function Formulario() {
           )}
           {/* Ya confirmó pero ya no podrá ir: confirma en el modal y se verifica con código si su verificación venció */}
           {respondida === 'si' && (
-            <button type="button" onClick={() => setConfirmarNo({ antes: true })}
-              className="mt-1.5 h-9 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-5 font-cinzel text-[11px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] hover:bg-[#FFF1F5]">
-              No podré asistir
+            // Mismo botón rosa que "¡Sí podré asistir!" (el de quien dijo que no)
+            <button type="button" onClick={() => setConfirmarNo({ antes: true })} disabled={estado === 'enviando'}
+              className="xf-btn mt-2 h-11! px-6! text-[12px]! disabled:opacity-60"><Brillo />
+              {estado === 'enviando' ? 'Enviando…' : 'No podré asistir'}
             </button>
           )}
           {errorEnvio && (
