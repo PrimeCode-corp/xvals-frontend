@@ -23,9 +23,11 @@ type Campo = keyof typeof reglas
  * Modal de autorización para menores de 14 años (Ley N.° 29733): la madre, el padre o el tutor
  * se identifica y autoriza el uso de los datos del invitado.
  */
-export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitica }: {
+export function ModalTutor({ menor, inicial, erroresIniciales, onGuardar, onCancelar, onVerPolitica }: {
   menor: string
   inicial: Tutor | null
+  /** Errores que Django devolvió en los datos del tutor (`errores.tutor_*`): se abren ya marcados. */
+  erroresIniciales?: Partial<Record<Campo, string>>
   onGuardar: (t: Tutor) => void
   onCancelar: () => void
   onVerPolitica: () => void
@@ -36,7 +38,7 @@ export function ModalTutor({ menor, inicial, onGuardar, onCancelar, onVerPolitic
     dni: inicial?.dni ?? '',
     acepta: inicial ? 'si' : '',
   })
-  const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({})
+  const [errores, setErrores] = useState<Partial<Record<Campo, string>>>(() => ({ ...erroresIniciales }))
   const primero = useRef<HTMLInputElement>(null)
 
   useEffect(() => {

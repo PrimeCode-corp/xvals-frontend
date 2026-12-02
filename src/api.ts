@@ -107,6 +107,18 @@ export type DetalleRespuesta = {
   mensaje: string | null
 }
 
+/**
+ * `respuesta` que llega del backend (verificación, 201 de /respuestas/, su 409 "ya confirmada"), leída sin confiar en
+ * ella: un objeto con `asistencia` "si" | "no" y el resto string (o número en `edad`) o null. Si no tiene esa forma, null.
+ */
+export function leerDetalle(valor: unknown): DetalleRespuesta | null {
+  if (!valor || typeof valor !== 'object') return null
+  const r = valor as Record<string, unknown>
+  if (r.asistencia !== 'si' && r.asistencia !== 'no') return null
+  const texto = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : null)
+  return { asistencia: r.asistencia, edad: texto(r.edad), alergias: texto(r.alergias), mensaje: texto(r.mensaje) }
+}
+
 /** Tras verificar el código: el permiso para responder y los datos completos para revisarlos. */
 export type VerificacionApi = {
   token: string
@@ -322,6 +334,11 @@ const simDatosVerificados = (): VerificacionApi['datos'] => {
 }
 const simDetalle = (g: RespuestaApi | null): DetalleRespuesta | null =>
   g ? { asistencia: g.asistencia, edad: g.edad ?? null, alergias: g.alergias ?? null, mensaje: g.mensaje ?? null } : null
+/** `respuesta` del 201 de /respuestas/ y de su 409: la vigente, con alergias/mensaje en null si el panel los desactivó. */
+const simVigente = (g: RespuestaApi): DetalleRespuesta => {
+  const d = simDetalle(g) as DetalleRespuesta
+  return { ...d, alergias: SIM_CAMPOS.alergias ? d.alergias : null, mensaje: SIM_CAMPOS.mensaje ? d.mensaje : null }
+}
 /** Valida como Django los datos que faltan; devuelve los errores por campo (vacío si todo está bien). */
 const simValidarDatos = (cuerpo: Record<string, unknown>, faltan: DatoFaltante[]) => {
   const errores: Record<string, string[]> = {}
@@ -465,7 +482,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
   const validos = [...faltanAhora, ...simOpcionales()].filter((d) => nueva[d] && !Object.keys(simValidarDatos(nueva, [d])).length)
   if (validos.length) simGuardarDatos(nueva, validos)
   if (nueva.asistencia === 'si') {
-    if (guardada?.asistencia === 'si') throw new ErrorApi(409, { error: 'Tu asistencia ya está confirmada.' })
+    if (guardada?.asistencia === 'si') throw new ErrorApi(409, { error: 'Tu asistencia ya está confirmada.', respuesta: simVigente(guardada) })
     // Un "si" sin edad reutiliza los datos de su última confirmación (lo que se pidió a Django).
     const anterior = leer(CLAVE_SIM_SI)
     if (!nueva.edad) {
@@ -485,7 +502,9 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
   if (elegido) localStorage.setItem(CLAVE_SIM_CANAL, elegido)
   const canal = elegido ?? (localStorage.getItem(CLAVE_SIM_CANAL) as Canal | null) ?? sim.canal
   const confirmacion = canal ? { canal, enviada: true } : null
-  return (localStorage.getItem('xv-sim-sin-otp-vigente') ? { success: true, confirmacion } : { success: true, otp_vigente: false, confirmacion }) as T
+  // Lo que quedó vigente (con lo reutilizado de la confirmación anterior), como Django.
+  const respuesta = simVigente(nueva)
+  return (localStorage.getItem('xv-sim-sin-otp-vigente') ? { success: true, confirmacion, respuesta } : { success: true, otp_vigente: false, confirmacion, respuesta }) as T
 }
 
 /* ── Llamadas ────────────────────────────────────────────────────────── */
@@ -551,5 +570,10 @@ export type ConfirmacionEnviada = { canal: Canal; enviada: boolean }
 export const completarDatos = (codigo: string, datos: DatosCompletados, token: string) =>
   llamar<CompletarDatosApi>('POST', `${ruta(codigo)}/datos/`, datos, token)
 
+/**
+ * 201 de /respuestas/: `respuesta` es lo que quedó vigente, incluido lo que Django reutilizó de una confirmación
+ * anterior (alergias/mensaje en null si están inactivos). Ausente en un backend anterior. Léala con `leerDetalle`.
+ * El 409 "ya confirmada" (sin `motivo`) también la trae, con lo vigente.
+ */
 export const enviarRespuesta = (respuesta: RespuestaApi, token: string) =>
-  llamar<{ success?: boolean; otp_vigente?: boolean; confirmacion?: ConfirmacionEnviada | null }>('POST', '/api/respuestas/', respuesta, token)
+  llamar<{ success?: boolean; otp_vigente?: boolean; confirmacion?: ConfirmacionEnviada | null; respuesta?: unknown }>('POST', '/api/respuestas/', respuesta, token)

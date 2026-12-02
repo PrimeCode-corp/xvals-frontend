@@ -19,9 +19,9 @@ import { precargarModales } from './cargar-modales'
 import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
 import { INVITADO_GENERICO, enlaceDatos, nombreInvitado } from '../../invitacion'
-import { marcarBloqueo, useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
-import { DATOS_CONTACTO, DATOS_FALTANTES, ErrorApi, enviarRespuesta, type Canal, type DatoFaltante, type DetalleRespuesta, type RespuestaApi } from '../../api'
-import { REGLAS_DATOS, erroresDeApi } from './campos-datos'
+import { actualizarFaltantes, marcarBloqueo, useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
+import { DATOS_CONTACTO, DATOS_FALTANTES, ErrorApi, datosFaltantes, enviarRespuesta, leerDetalle, type Canal, type DatoFaltante, type DetalleRespuesta, type RespuestaApi } from '../../api'
+import { REGLAS_DATOS, erroresDeApi, textoDeApi } from './campos-datos'
 import { Aviso, CampoDato } from './CampoDato'
 import { canalInicial, guardarCanal } from './canal'
 
@@ -57,8 +57,6 @@ const COLUMNA_TOP = (ALTO - ALTO_COLUMNA) / 2
  * columna baja la mitad de la diferencia para quedar centrada verticalmente respecto del formulario.
  */
 const centrarColumnaPara = (altoForm: number) => Math.max(0, (altoForm - TRAMO_COLUMNA) / 2)
-/** PC: un formulario más bajo que ese tramo (pocos campos) baja la mitad de la diferencia: queda centrado con la columna. */
-const centrarFormPara = (altoForm: number) => Math.max(0, (TRAMO_COLUMNA - altoForm) / 2)
 /** El lienzo se centra en el espacio que queda bajo este margen (como `top:20px` del diseño). */
 const MARGEN_SUP = 20
 /** PC: aire bajo el formulario cuando el lienzo crece (vea altoPC): el mismo que tiene encima, para que quede centrado. */
@@ -347,6 +345,10 @@ const REGLAS: Record<string, (v: string) => string | null> = {
 /** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
 const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'dni', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
 
+/** Obligatorios para el "sí" según una verificación (`datos_faltantes_si_asiste`; backend anterior: `datos_faltantes`). */
+const siAsisteDe = (v: { datos_faltantes?: unknown; datos_faltantes_si_asiste?: unknown }) =>
+  datosFaltantes(Array.isArray(v.datos_faltantes_si_asiste) ? v.datos_faltantes_si_asiste : v.datos_faltantes)
+
 /** La verificación con código aún sirve (se llama solo al enviar, fuera del render). */
 const vigente = (vence: number) => vence > Date.now()
 
@@ -480,7 +482,7 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false, sinMensaje
 
 
 /** Formulario de confirmación. Aún sin envío a un servidor: valida y muestra el agradecimiento. */
-function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
+function Formulario({ onReservado, pc = false }: { onReservado?: (alto: number) => void; /** Lienzo de PC (no el del celular). */ pc?: boolean }) {
   const [asiste, setAsiste] = useState<boolean | null>(null)
   const [lazo, setLazo] = useState<'atado' | 'soltando' | 'suelto'>('atado')
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviado'>('editando')
@@ -491,26 +493,35 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   /** Datos que vinieron cifrados en el enlace: esos campos quedan bloqueados; el resto se completa a mano. */
   const inv = useInvitado()
   /**
-   * Datos que Django pidió al rechazar un "si" (400 con `errores.<campo>`) sin que la lista los trajera: respaldo para
-   * un backend que aún no manda `datos_faltantes_si_asiste` (tras un "no", `datos_faltantes` viene vacío).
+   * Campos que Django exigió al rechazar un "si" (400 con `errores.<campo>`, o 409 `datos_incompletos` al reutilizar la
+   * confirmación anterior) sin que el formulario los pidiera: el anfitrión cambió Ajustes con la página abierta, o un
+   * backend anterior no manda `datos_faltantes_si_asiste`. Se muestran y se exigen (Django manda), aun las alergias
+   * o el mensaje que la invitación traía desactivados.
    */
-  const [faltanAdemas, setFaltanAdemas] = useState<DatoFaltante[]>([])
+  const [faltanAdemas, setFaltanAdemas] = useState<(DatoFaltante | 'alergias' | 'mensaje')[]>([])
   /** Datos de registro que envió en esta visita: ya no se piden y no hace falta ir a /datos por ellos. */
   const [completadosAqui, setCompletadosAqui] = useState<DatoFaltante[]>([])
   const apellidoInactivo = (d: DatoFaltante) => (d === 'ap_paterno' && !!inv.sinApPaterno) || (d === 'ap_materno' && !!inv.sinApMaterno)
   /**
    * Regla única (sin modos de registro): el formulario pide lo que está vacío. Obligatorio: `datos_faltantes_si_asiste`
-   * (o lo que Django reclamó con un 400); opcional: `datos_opcionales`. Ni un apellido desactivado ni lo ya enviado.
+   * (o lo que Django reclamó con un 400), siempre, aunque la invitación diga que ese apellido está desactivado: Django
+   * nunca lista uno inactivo. Opcional: `datos_opcionales`, sin un apellido desactivado. Nunca lo ya enviado.
    */
-  const falta = (d: DatoFaltante) => (!!inv.datosFaltantesSiAsiste?.includes(d) || faltanAdemas.includes(d))
-    && !apellidoInactivo(d) && !completadosAqui.includes(d)
+  const falta = (d: DatoFaltante) => (!!inv.datosFaltantesSiAsiste?.includes(d) || faltanAdemas.includes(d)) && !completadosAqui.includes(d)
   const opcional = (d: DatoFaltante) => !falta(d) && !!inv.datosOpcionales?.includes(d) && !apellidoInactivo(d) && !completadosAqui.includes(d)
   const pedir = (d: DatoFaltante) => falta(d) || opcional(d)
+  /** Obligatorios para el "sí" que aún no envió (los de la invitación o los de la última verificación). */
+  const faltanParaSi = (inv.datosFaltantesSiAsiste ?? []).filter((d) => !completadosAqui.includes(d))
+  /** Alergias y mensaje: como los configuró el panel, salvo que Django los haya exigido (entonces, activos y obligatorios). */
+  const conAlergias = !inv.sinAlergias || faltanAdemas.includes('alergias')
+  const conMensaje = !inv.sinMensaje || faltanAdemas.includes('mensaje')
+  const alergiasObligatorio = !!inv.alergiasObligatorio || faltanAdemas.includes('alergias')
+  const mensajeObligatorio = !!inv.mensajeObligatorio || faltanAdemas.includes('mensaje')
   /** Campos que no se muestran (ni se validan ni se envían): datos que no se piden, alergias o mensaje desactivados. */
   const bloqueado: Record<string, boolean> = Object.fromEntries(DATOS_FALTANTES.map((d) => [d, !pedir(d)]))
   // Alergias y mensaje que el panel desactivó: no se muestran, no se validan ni se envían.
-  bloqueado.alergias = !!inv.sinAlergias
-  bloqueado.mensaje = !!inv.sinMensaje
+  bloqueado.alergias = !conAlergias
+  bloqueado.mensaje = !conMensaje
   // Correo y celular: los registra el anfitrión en el panel; no se piden y nunca se envían.
   for (const c of DATOS_CONTACTO) bloqueado[c] = true
   /**
@@ -563,6 +574,21 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     recordarCanal(v.canal)
     setVerificacion(v)
     setVerificada(v)
+    // Lo que Django exige hoy (el anfitrión pudo cambiar Ajustes con la página abierta): reemplaza las listas del GET.
+    actualizarFaltantes(v)
+  }
+  /**
+   * Tras verificar, si el "sí" con formulario va sin un obligatorio que la página no pedía, no se envía para recibir
+   * un 400: el campo aparece (ya está en las listas nuevas), marcado, y se le pide. Lo escrito se conserva.
+   */
+  const faltaAlgoNuevo = (datos: Record<string, FormDataEntryValue>, v: Verificacion) => {
+    if (datos.asistencia !== 'si' || !String(datos.edad ?? '').trim()) return false
+    const nuevos = siAsisteDe(v).filter((d) => !completadosAqui.includes(d) && !String(datos[d] ?? '').trim())
+    if (!nuevos.length) return false
+    setErrores(Object.fromEntries(nuevos.map((d) => [d, REGLAS_DATOS[d]('') ?? ''])))
+    setFaltan(true)
+    setPorEnfocar(ORDEN_CAMPOS.find((c) => (nuevos as string[]).includes(c)) ?? null)
+    return true
   }
   /**
    * Respuesta rechazada por permiso usado o vencido (401 con `pedir_otp`): se conserva lo que escribió, se muestra el
@@ -607,6 +633,10 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   /** Nombre completo para mostrar: el de la invitación o lo que escribió; sin ninguno, el genérico. */
   const nombreCompleto = [nombreEnviado.nombres || inv.nombres, nombreEnviado.ap_paterno || inv.apPaterno, nombreEnviado.ap_materno || inv.apMaterno]
     .filter(Boolean).join(' ') || INVITADO_GENERICO
+  /** Para la ficha "Tus datos": nombres, y los apellidos en un renglón (sin el materno si el panel lo desactivó). */
+  const nombresFicha = nombreEnviado.nombres || inv.nombres
+  const apellidosFicha = [nombreEnviado.ap_paterno || inv.apPaterno, inv.sinApMaterno ? null : nombreEnviado.ap_materno || inv.apMaterno]
+    .filter(Boolean).join(' ')
   /**
    * Datos con los que confirmó ("si") en esta visita: si luego dice que no y vuelve a confirmar, se reenvían tal cual
    * en vez de pedírselos otra vez.
@@ -619,6 +649,11 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
    * reutiliza los de su última confirmación si el "si" llega sin ellos.
    */
   const tieneDatos = !!confirmacionAnterior || !!inv.datosRegistrados
+  /**
+   * Se reutilizan sus datos solo si no le falta ningún obligatorio: con uno vacío (p. ej. el anfitrión volvió
+   * obligatorio el DNI después), Django respondería 409 `datos_incompletos` y /datos no le pide nada a quien dijo que no.
+   */
+  const reusar = tieneDatos && !faltanParaSi.length
   /** Sin datos registrados: vuelve al formulario con «¡Ahí estaré!» ya elegido (el lazo se desata como al tocarlo). */
   const confirmarConFormulario = () => {
     volverAResponder()
@@ -637,12 +672,19 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   const [reconfirmar, setReconfirmar] = useState(false)
   const siPodreAsistir = () => {
     setErrorEnvio(null)
-    if (tieneDatos) setReconfirmar(true)
+    if (reusar) setReconfirmar(true)
     else confirmarConFormulario()
+  }
+  /** Con algún obligatorio vacío no se puede reutilizar su confirmación: se abre el formulario, que lo pide. */
+  const pedirDatosParaSi = () => {
+    confirmarConFormulario()
+    setErrorEnvio('Necesitamos que completes tus datos para confirmar tu asistencia.')
   }
   const alVerificarReconfirmacion = (v: Verificacion) => {
     guardarVerificacion(v)
     setReconfirmar(false)
+    // Django dice qué le falta hoy: si es algo, no se reutiliza (respondería 409) y el permiso queda para el formulario.
+    if (siAsisteDe(v).some((d) => !completadosAqui.includes(d))) return pedirDatosParaSi()
     void registrar({ ...(confirmacionAnterior ?? {}), asistencia: 'si' }, v.token)
   }
   const registrar = async (datos: Record<string, FormDataEntryValue>, token: string) => {
@@ -678,7 +720,10 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
         // Sin campos (Django reutilizó los anteriores): se conserva lo que ya sabíamos.
         if (Object.keys(campos).length) setConfirmacionAnterior(campos)
       }
-      setDetalle({ asistencia: respuesta.asistencia, edad: respuesta.edad ?? null, alergias: respuesta.alergias ?? null, mensaje: respuesta.mensaje ?? null })
+      // Lo que quedó vigente según Django (incluye lo que reutilizó de una confirmación anterior: un "sí" sin campos);
+      // un backend anterior no lo manda: lo que se envió.
+      setDetalle(leerDetalle(r?.respuesta)
+        ?? { asistencia: respuesta.asistencia, edad: respuesta.edad ?? null, alergias: respuesta.alergias ?? null, mensaje: respuesta.mensaje ?? null })
       respuestaEnviada()
     } catch (e) {
       setEstado('editando')
@@ -691,6 +736,12 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
           ? (e.datos.contacto as { whatsapp?: string | null; correo?: string | null })
           : undefined
         setReverificar({ datos, aviso: aviso ?? 'Para enviar tu respuesta necesitamos verificar otra vez que eres tú.', contacto })
+      } else if (e instanceof ErrorApi && e.status === 409 && e.datos.motivo === 'datos_incompletos' && respuesta.asistencia === 'si' && !respuesta.edad) {
+        // Al reutilizar su confirmación anterior le faltaba un obligatorio: no es un bloqueo (quien dijo que no no
+        // está bloqueado y /datos no le pediría nada). Se abre el formulario con esos datos como obligatorios.
+        const faltantes = datosFaltantes(e.datos.datos_faltantes)
+        if (faltantes.length) setFaltanAdemas((antes) => [...antes, ...faltantes.filter((d) => !antes.includes(d))])
+        pedirDatosParaSi()
       } else if (e instanceof ErrorApi && e.status === 409 && e.datos.motivo === 'datos_incompletos') {
         // Se bloqueó mientras tenía la página abierta (el anfitrión volvió obligatorio un dato): App muestra el aviso
         // "Tu invitación aún no está lista" en lugar de la invitación. El permiso no se consumió.
@@ -698,20 +749,42 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
       } else if (e instanceof ErrorApi && e.status === 409 && respuesta.asistencia === 'si') {
         // Ya estaba confirmada (p. ej. confirmó desde otro dispositivo): no es un error, se muestra como confirmada.
         setRespondida('si')
-        setDetalle(null)
+        // Django manda lo vigente (la confirmación de ese otro dispositivo); sin ella, se ve al verificar.
+        setDetalle(leerDetalle(e.datos.respuesta))
         recordarNombre(respuesta)
-      } else if (e instanceof ErrorApi && e.status === 400 && respuesta.edad && Object.keys(erroresDeApi(e.datos, ORDEN_CAMPOS)).length) {
-        // Django rechazó algún dato (p. ej. el DNI que le faltaba): se marca en su campo, como los nuestros.
+      } else if (e instanceof ErrorApi && e.status === 400 && respuesta.edad) {
+        // Django rechazó algún dato del formulario (llegan por etapas): se marca en su campo, como los nuestros.
+        const todos = erroresDeApi(e.datos)
         const errs = erroresDeApi(e.datos, ORDEN_CAMPOS)
-        // Respaldo: un dato que Django exige y la invitación no listaba aparece en el formulario, como obligatorio.
-        const otros = DATOS_FALTANTES.filter((d) => errs[d] && !falta(d) && !apellidoInactivo(d))
-        if (otros.length) setFaltanAdemas((antes) => [...antes, ...otros])
-        setErrores(errs)
-        setFaltan(Object.keys(errs).length > 0)
+        // Un dato que Django exige vacío y el formulario no pedía como obligatorio (oculto, opcional, o alergias y mensaje
+        // desactivados en la invitación: Ajustes cambió con la página abierta) aparece en el formulario, como obligatorio.
+        const vacio = (c: string) => !String(respuesta[c] ?? '').trim()
+        const nuevos = ([...DATOS_FALTANTES, 'alergias', 'mensaje'] as const).filter((c) => errs[c] && vacio(c)
+          && !(c === 'alergias' ? alergiasObligatorio : c === 'mensaje' ? mensajeObligatorio : falta(c)))
+        if (nuevos.length) setFaltanAdemas((antes) => [...antes, ...nuevos.filter((c) => !antes.includes(c))])
+        const primero = ORDEN_CAMPOS.find((c) => errs[c])
+        if (primero) {
+          setErrores(errs)
+          setFaltan(true)
+          setPorEnfocar(primero)
+        } else {
+          // Nada que marcar en el formulario (p. ej. los datos del tutor): el texto de Django en la línea de estado.
+          setErrores({})
+          setFaltan(false)
+          setErrorEnvio(textoDeApi(e.datos, todos))
+          const tutorMal = { parentesco: todos.tutor_parentesco, nombre: todos.tutor_nombre, dni: todos.tutor_dni }
+          if (tutorMal.parentesco || tutorMal.nombre || tutorMal.dni) {
+            setErroresTutor(tutorMal)
+            setVerTutor(true)
+          }
+        }
       } else if (e instanceof ErrorApi && e.status === 400 && respuesta.asistencia === 'si' && !respuesta.edad) {
         // Se intentó reutilizar sus datos y Django no los tiene: se le piden en el formulario.
         volverAResponder()
         setErrorEnvio('Necesitamos que completes tus datos para confirmar tu asistencia.')
+      } else if (e instanceof ErrorApi && e.status === 400) {
+        // Validación de Django (no es la conexión): su texto.
+        setErrorEnvio(textoDeApi(e.datos, erroresDeApi(e.datos)))
       } else setErrorEnvio('No pudimos enviar tu respuesta. Revisa tu conexión e inténtalo de nuevo.')
     }
   }
@@ -722,6 +795,21 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   const boton = useRef<HTMLButtonElement>(null)
   /** Campo enfocado: solo él muestra su globito (los demás quedan marcados en rojo, sin encimarse). */
   const [activo, setActivo] = useState<string | null>(null)
+  /**
+   * Campo con error de Django por enfocar cuando ya esté en pantalla (puede aparecer con ese mismo error): al recibir
+   * el foco, su `onFocus` lo deja activo y se ve su globito.
+   */
+  const porEnfocar = useRef<string | null>(null)
+  const setPorEnfocar = (campo: string | null) => {
+    porEnfocar.current = campo
+    if (campo) setActivo(campo)
+  }
+  useEffect(() => {
+    const campo = porEnfocar.current
+    if (!campo) return
+    porEnfocar.current = null
+    formulario.current?.querySelector<HTMLElement>(`[name="${campo}"]:not([type=hidden]), [data-campo="${campo}"]`)?.focus()
+  })
   const [verPolitica, setVerPolitica] = useState(false)
   const [largoMensaje, setLargoMensaje] = useState(0)
   /**
@@ -746,21 +834,45 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   const esMenor = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) < EDAD_AUTORIZA
   const menor = esMenor(edad)
   const cerrado = !respondida && lazo !== 'suelto'
+  /**
+   * PC, sin responder (cerrado o abierto): si el formulario mide menos que el tramo de la columna derecha (borde del
+   * marco del regalo → pie del pergamino), se estira hasta él con el mismo aire arriba y abajo de su contenido, así
+   * ambas columnas se ven del mismo alto y el contenido queda centrado. Va como relleno (no como alto mínimo) para que
+   * `reservado` siga midiendo el formulario natural: al medir se descuenta lo que se agregó. El aire es el mismo
+   * cerrado y abierto (sale de `reservado`): al abrirse no salta, y la autorización de un menor ocupa el lugar que la
+   * copia invisible ya le guardaba abajo, como antes. En el celular no hay aire.
+   */
+  const holgura = pc && !respondida && reservado ? Math.max(0, (TRAMO_COLUMNA - reservado) / 2) : 0
+  /** La holgura que está en pantalla, para descontarla al medir (se fija antes del efecto que mide). */
+  const holguraAplicada = useRef(0)
+  useLayoutEffect(() => {
+    holguraAplicada.current = holgura
+  })
   useLayoutEffect(() => {
     const el = formulario.current
     if (!cerrado || !el) return
-    const medir = () => setReservado(el.offsetHeight)
+    const medir = () => setReservado(el.offsetHeight - 2 * holguraAplicada.current)
     medir()
     // Fuentes que llegan después, cambio de ancho (rotación) o campos que aparecen: se vuelve a medir.
     const ro = new ResizeObserver(medir)
     ro.observe(el)
     return () => ro.disconnect()
   }, [cerrado])
+  /**
+   * PC: respondida ("Asistencia confirmada" / "Respuesta registrada") ocupa al menos el tramo de la columna derecha
+   * (borde del marco del regalo → pie del pergamino), con el contenido centrado (`my-auto`): ambas columnas se ven del
+   * mismo alto. Es un mínimo: con más contenido crece y el lienzo se reescala. En el celular sigue contraída.
+   */
+  const altoHechaPC = pc && respondida ? TRAMO_COLUMNA : 0
+  /** Alto que manda a la sección (centrar la columna en PC, escalar en el celular) y que reserva como mínimo. */
+  const altoMinimo = altoHechaPC || reservado
   useEffect(() => {
-    if (reservado) onReservado?.(reservado)
-  }, [onReservado, reservado])
+    if (altoMinimo) onReservado?.(altoMinimo)
+  }, [onReservado, altoMinimo])
   const [tutor, setTutor] = useState<Tutor | null>(null)
   const [verTutor, setVerTutor] = useState(false)
+  /** Errores de Django en los datos del tutor (`errores.tutor_*`): el modal se reabre con ellos marcados. */
+  const [erroresTutor, setErroresTutor] = useState<{ parentesco?: string; nombre?: string; dni?: string } | undefined>()
   /** Datos listos para enviar, a la espera de que confirme el compromiso en el modal. */
   const [porEnviar, setPorEnviar] = useState<Record<string, FormDataEntryValue> | null>(null)
   const AVISO_TUTOR = 'Falta la autorización de tu madre, padre o tutor'
@@ -770,8 +882,8 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     // Dato opcional (`datos_opcionales`): vacío está bien; escrito, se valida.
     if ((DATOS_FALTANTES as readonly string[]).includes(campo) && opcional(campo as DatoFaltante) && !valor) return null
     // Alergias y mensaje obligatorios (panel): solo aquí, en el "sí" con formulario.
-    if (campo === 'alergias' && inv.alergiasObligatorio && !valor) return 'Si no tienes alergias, escribe «Ninguna»'
-    if (campo === 'mensaje' && inv.mensajeObligatorio && !valor) return `Escribe unas palabras para ${QUINCEANERA.nombre}`
+    if (campo === 'alergias' && alergiasObligatorio && !valor) return 'Si no tienes alergias, escribe «Ninguna»'
+    if (campo === 'mensaje' && mensajeObligatorio && !valor) return `Escribe unas palabras para ${QUINCEANERA.nombre}`
     // Sin WhatsApp ni correo en la invitación no hay qué elegir (Django usa el medio del código).
     if (campo === 'canal_confirmacion' && !canales.length) return null
     let error = REGLAS[campo](valor)
@@ -871,7 +983,6 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
    * 3. El mensaje, la pregunta del canal y la autorización, cada uno en su fila.
    * El correo y el celular no se piden: los registra el anfitrión en el panel.
    */
-  const conAlergias = !inv.sinAlergias
   const cortos = [
     ...(['nombres', 'ap_paterno', 'ap_materno', 'dni'] as const).filter(pedir),
     ...(conAlergias ? [] : ['edad' as const]),
@@ -911,12 +1022,12 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
       {conAlergias && (
         <div className="flex items-end gap-3">
           {campoEdad({ flex: '0 0 110px' })}
-          <CampoAlergias className="flex-1" obligatorio={inv.alergiasObligatorio} validacion={validacion('alergias')}
+          <CampoAlergias className="flex-1" obligatorio={alergiasObligatorio} validacion={validacion('alergias')}
             aviso={activo === 'alergias' ? errores.alergias : undefined} />
         </div>
       )}
-      {!inv.sinMensaje && (
-        <CampoMensaje obligatorio={inv.mensajeObligatorio} validacion={validacion('mensaje')}
+      {conMensaje && (
+        <CampoMensaje obligatorio={mensajeObligatorio} validacion={validacion('mensaje')}
           aviso={activo === 'mensaje' ? errores.mensaje : undefined} largo={largoMensaje} onLargo={setLargoMensaje} />
       )}
           {canales.length > 0 && (
@@ -1005,8 +1116,10 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
       className={`xf-form ${respondida ? 'xf-form-hecha' : ''} relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]`}
       // Abierto o respondido: al menos lo que medía cerrado (no se encoge ni salta). Cerrado manda su contenido (la
-      // copia invisible de los campos). En PC, si mide menos que la columna derecha, baja para quedar centrado con ella.
-      style={{ minHeight: cerrado ? undefined : reservado || undefined, marginTop: COLUMNA_TOP + FORM_DESDE + centrarFormPara(reservado || TRAMO_COLUMNA), background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' } as CSSProperties}>
+      // copia invisible de los campos). En PC, si mide menos que la columna derecha, `holgura` lo estira hasta ella con
+      // el contenido centrado (respondido: alto mínimo, vea altoHechaPC). En el celular, nada de eso.
+      style={{ minHeight: cerrado ? undefined : altoMinimo + 2 * holgura || undefined, marginTop: COLUMNA_TOP + FORM_DESDE,
+        ...(holgura ? { paddingTop: 30 + holgura, paddingBottom: 28 + holgura } : {}), background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' } as CSSProperties}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
       {esquina('none', 'top-2.5 left-2.5')}
       {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
@@ -1054,8 +1167,11 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
           {verificada ? (
             <div className="w-full max-w-[380px]" style={{ animation: 'fIn .5s ease both' }}>
               <Ficha compacta>
-                {detalle?.edad && <Renglon etiqueta="Edad" valor={`${detalle.edad} años`} />}
+                {/* Todo lo que se sabe en este momento, cada renglón solo con valor (igual recién confirmado y al volver) */}
+                {nombresFicha && <Renglon etiqueta="Nombres" valor={nombresFicha} />}
+                {apellidosFicha && <Renglon etiqueta="Apellidos" valor={apellidosFicha} />}
                 {verificada.datos.tipo_doc && verificada.datos.documento && <Renglon etiqueta={verificada.datos.tipo_doc} valor={verificada.datos.documento} />}
+                {detalle?.edad && <Renglon etiqueta="Edad" valor={`${detalle.edad} años`} />}
                 {verificada.datos.correo && <Renglon etiqueta="Correo" valor={verificada.datos.correo} />}
                 {verificada.datos.telefono && (
                   <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificada.datos.telefono)} />
@@ -1089,7 +1205,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
                 {estado === 'enviando' ? 'Enviando…' : '¡Sí podré asistir!'}
               </button>
               <span className="xh-nota max-w-[360px] font-cormorant text-[14px] leading-snug text-[#8A5A6E] italic">
-                {tieneDatos
+                {reusar
                   ? 'Te enviaremos un código para verificar que eres tú y usaremos los datos que ya nos diste.'
                   : 'Completa tus datos para confirmar tu asistencia.'}
               </span>
@@ -1105,9 +1221,9 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
           )}
           {/* Ya respondió pero el anfitrión le pidió datos que no tiene: se completan en su propia página */}
           {/* Solo a quien asistirá: a quien respondió que no, no se le piden datos */}
-          {/* Lo mismo que exige /datos (`datos_faltantes`), menos lo que ya envió aquí; por los opcionales solos no se muestra */}
-          {respondida === 'si' && (inv.datosFaltantes ?? []).some((d) => !completadosAqui.includes(d)
-            && !(d === 'ap_paterno' && inv.sinApPaterno) && !(d === 'ap_materno' && inv.sinApMaterno)) && (
+          {/* Lo mismo que exige /datos (`datos_faltantes`, la de la última verificación si la hubo), menos lo que ya envió
+              aquí; por los opcionales solos no se muestra */}
+          {respondida === 'si' && (inv.datosFaltantes ?? []).some((d) => !completadosAqui.includes(d)) && (
             <a href={enlaceDatos(codigo)}
               className="mt-1 font-cinzel text-[11px] font-bold tracking-[.14em] text-[#9E3561] underline underline-offset-4 hover:text-[#6B1838]">
               Completar mis datos
@@ -1177,10 +1293,13 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
             ) : campos(false)}
             {verTutor && (
               <ModalTutor menor={nombreInvitado(inv) || 'quien recibe esta invitación'} inicial={tutor} onVerPolitica={() => setVerPolitica(true)}
-                onCancelar={() => setVerTutor(false)}
+                erroresIniciales={erroresTutor}
+                onCancelar={() => { setVerTutor(false); setErroresTutor(undefined) }}
                 onGuardar={(t) => {
                   setTutor(t)
                   setVerTutor(false)
+                  setErroresTutor(undefined)
+                  setErrorEnvio(null)
                   revisar('consentimiento', 'tutor')
                 }} />
             )}
@@ -1197,7 +1316,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
             guardarVerificacion(v)
             const { datos } = reverificar
             setReverificar(null)
-            void registrar(datos, v.token)
+            if (!faltaAlgoNuevo(datos, v)) void registrar(datos, v.token)
           }}
           onVolver={() => setReverificar(null)} />
       )}
@@ -1206,7 +1325,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
           onVerificado={(v) => {
             // Verificado: se envía sin otra confirmación y se cierra; la tarjeta muestra sus datos.
             guardarVerificacion(v)
-            void registrar(porEnviar, v.token)
+            if (!faltaAlgoNuevo(porEnviar, v)) void registrar(porEnviar, v.token)
             setPorEnviar(null)
           }}
           onVolver={() => {
@@ -1220,10 +1339,10 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
 }
 
 /** Espera a leer el enlace antes de montar el formulario (los datos bloqueados son valores iniciales). */
-function FormularioListo({ onReservado }: { onReservado?: (alto: number) => void }) {
+function FormularioListo({ onReservado, pc }: { onReservado?: (alto: number) => void; pc?: boolean }) {
   const estado = useEstadoInvitado()
   if (estado.estado === 'cargando') return <div className="xf-form w-[620px] flex-none" />
-  return <Formulario onReservado={onReservado} />
+  return <Formulario onReservado={onReservado} pc={pc} />
 }
 
 /** Marco de "Tu regalo": cubierto de rosas que salen volando para descubrir el QR de Yape. */
@@ -1379,7 +1498,7 @@ export function ConfirmarAsistencia() {
             <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
               <div style={{ width: ANCHO * escala, height: altoPC * escala }}>
                 <div ref={refLienzo} className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, minHeight: ALTO, paddingBottom: PIE_LIENZO_PC, transform: `scale(${escala})` }}>
-                  <FormularioListo onReservado={setAltoForm} />
+                  <FormularioListo onReservado={setAltoForm} pc />
                   {columna}
                 </div>
               </div>

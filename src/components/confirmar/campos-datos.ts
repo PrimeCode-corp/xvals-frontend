@@ -34,15 +34,23 @@ export const ETIQUETA_DATO: Record<DatoFaltante, string> = {
 
 /**
  * Errores por campo de un 400 de Django: `{"errores": {"dni": ["Ingresa tu DNI."]}}` (o los campos en la raíz, como
- * responde /respuestas/ en otros casos). Solo el primer mensaje de cada uno.
+ * responde /respuestas/ en otros casos). Solo el primer mensaje de cada uno. Sin `campos`, todos los que traiga.
  */
-export function erroresDeApi(datos: Record<string, unknown>, campos: readonly string[]): Record<string, string> {
+export function erroresDeApi(datos: Record<string, unknown>, campos?: readonly string[]): Record<string, string> {
   const fuente = datos.errores && typeof datos.errores === 'object' ? (datos.errores as Record<string, unknown>) : datos
   const errores: Record<string, string> = {}
-  for (const c of campos) {
+  for (const c of campos ?? Object.keys(fuente)) {
     const v = fuente[c]
     const texto = Array.isArray(v) ? v.find((t) => typeof t === 'string') : typeof v === 'string' ? v : undefined
     if (texto) errores[c] = texto
   }
   return errores
+}
+
+/**
+ * Texto de un 400 que el formulario no puede marcar en un campo: el primer error por campo de Django o su `error`.
+ * Nunca "revisa tu conexión": el envío llegó y Django lo rechazó.
+ */
+export function textoDeApi(datos: Record<string, unknown>, errores: Record<string, string>) {
+  return Object.values(errores)[0] ?? (typeof datos.error === 'string' && datos.error.trim() ? datos.error : 'Revisa tus datos e inténtalo de nuevo.')
 }

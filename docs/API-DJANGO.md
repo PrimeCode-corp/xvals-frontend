@@ -212,13 +212,14 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
   formulario, Django vuelve a exigir los faltantes (400 con `errores.<campo>`).
 - `datos_faltantes_si_asiste` (lista, siempre presente, nunca `null`): los obligatorios vacíos reales, aunque la
   respuesta vigente sea `"no"`; para quien no respondió "no" es igual a `datos_faltantes`. También viene tras el OTP y
-  en `/datos/` (no en `/api/respuestas/`, que responde `{success, otp_vigente, confirmacion}`). Es exactamente
+  en `/datos/` (no en `/api/respuestas/`, que responde `{success, otp_vigente, confirmacion, respuesta}`). Es exactamente
   lo que exige el `"si"` con formulario (400 en la clave, sin consumir el permiso), y el formulario del "sí" (también
   el de "no" → "¡Sí podré asistir!") pide estos campos como obligatorios. La página
   `/datos` sigue usando `datos_faltantes`. Si no viene (backend anterior), el formulario usa `datos_faltantes` y, como
   respaldo, agrega los campos que lleguen en un 400 con `errores.<campo>`.
 - `campos.alergias` / `campos.mensaje` y `campos_obligatorios: {"alergias", "mensaje"}` (configurables en el panel;
-  por defecto activos y opcionales; si no vienen, igual). Un campo inactivo no se muestra ni se envía (tampoco el
+  por defecto activos y opcionales; si no vienen, igual). Un campo inactivo no se muestra ni se envía (salvo que un 400
+  del `"si"` lo exija vacío: el anfitrión lo activó con la página abierta y el formulario lo muestra como obligatorio; tampoco el
   mensaje del "no podré asistir") y no sale en la tarjeta de "Asistencia confirmada"; tras el OTP,
   `respuesta.alergias|mensaje` vienen en `null` si está inactivo (`datos_completos` no repite `campos`). Uno activo y
   obligatorio se marca con `*` y se valida en el cliente; en el `"si"` con formulario Django responde 400 sin consumir
@@ -422,9 +423,15 @@ No asistirá (también pasa por el OTP):
 | **404 / 410** | Código inválido, anulado o vencido. | Igual que 400. |
 | **409** | Envía `"si"` y la respuesta vigente ya es `"si"`. | Igual que 400. |
 
-Cuerpo del **201**: `{ "success": true, "otp_vigente": false, "confirmacion": { "canal": "correo", "enviada": true } }`.
+Cuerpo del **201**: `{ "success": true, "otp_vigente": false, "confirmacion": { "canal": "correo", "enviada": true },
+"respuesta": { "asistencia": "si", "edad": "17", "alergias": "Ninguna", "mensaje": "¡Felicidades!" } }`.
 `confirmacion` dice por dónde salió la confirmación (`null` si no se intentó): el frontend muestra "Te enviamos la
 confirmación a tu …" solo con `enviada: true`. Sin ese campo, supone el medio elegido (o el del código).
+`respuesta` (misma forma que la de `otp/verificar/`) es lo que quedó vigente, incluido lo que Django reutilizó de una
+confirmación anterior en un `"si"` sin formulario; `alergias`/`mensaje` en `null` si están inactivos. La ficha "Tus
+datos" la muestra al momento (sin ella, un "sí" reutilizado salía sin edad, alergias ni mensaje hasta volver a
+verificar). El **409** "ya confirmada" (sin `motivo`) también la trae, con lo vigente. El frontend valida su forma y,
+si no viene (backend anterior), usa lo que envió.
 
 ### 5.4 Cambiar la respuesta
 

@@ -125,7 +125,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
    * Con el medio ya elegido no se muestra el paso de elegirlo: "Volver" cierra el modal y el cambio de medio se hace
    * con el enlace "Recibirlo por…", que envía el código directo por el otro.
    */
-  const [sinElegirCanal, setSinElegirCanal] = useState(pedirAlAbrir)
+  const [sinElegirCanal] = useState(pedirAlAbrir)
   const [canal, setCanal] = useState<Canal | null>(elegido ?? (canales.length === 1 ? canales[0] : null))
   const [otp, setOtp] = useState('')
   const [cargando, setCargando] = useState(false)
@@ -133,6 +133,11 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
   const [reenviarEn, setReenviarEn] = useState(0)
   /** Canal por el que salió el último código: la espera de 30 s es por invitación, sumando los dos canales. */
   const [ultimoCanal, setUltimoCanal] = useState<Canal | null>(null)
+  /**
+   * Medio por el que no se pudo enviar el código (502) estando en el paso del código: se queda en esa pantalla y,
+   * debajo, ofrece enviarlo por el otro medio (en lugar de volver a la de elegir).
+   */
+  const [fallo, setFallo] = useState<Canal | null>(null)
 
   // Cuenta regresiva para reenviar el código.
   useEffect(() => {
@@ -162,13 +167,18 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
       setOtp('')
       setReenviarEn(r.reenviar_en)
       setUltimoCanal(medio)
+      setFallo(null)
       onCanal?.(medio)
       setPaso('codigo')
     } catch (e) {
       const st = e instanceof ErrorApi ? e.status : 0
       const espera = st === 429 ? Number((e as ErrorApi).datos.reenviar_en) || 0 : 0
       const otro = canales.find((c) => c !== medio)
-      if (espera) {
+      setFallo(null)
+      if (st === 502 && otro && paso === 'codigo') {
+        // Meta o Mailtrap no lo entregaron: sin cambiar de pantalla, el aviso y el enlace al otro medio van debajo.
+        setFallo(medio)
+      } else if (espera) {
         // No salió un código nuevo: el vigente es el del último medio usado (si se cambió de medio, se vuelve a ese).
         const vigente = ultimoCanal ?? medio
         setCanal(vigente)
@@ -178,10 +188,8 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
           : `Ya te enviamos un código a tu ${vigente === 'whatsapp' ? 'WhatsApp' : 'correo'} hace poco: úsalo, o pide otro en ${espera} s.`)
         setPaso('codigo')
       } else if (st === 502 && otro) {
-        // Meta o Mailtrap no lo entregaron: se ofrece el otro medio.
+        // En el paso de elegir el medio: se queda ahí, con el otro medio ya elegido.
         setCanal(otro)
-        setSinElegirCanal(false)
-        setPaso('canal')
         setError(`No pudimos enviar el código a tu ${medio === 'whatsapp' ? 'WhatsApp' : 'correo'}. Prueba por ${otro === 'whatsapp' ? 'WhatsApp' : 'correo'}.`)
       } else setError('No pudimos enviar el código. Inténtalo de nuevo en unos minutos.')
     } finally {
@@ -202,6 +210,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
     if (!codigo || !canal || !/^\d{6}$/.test(valor) || cargando) return
     setCargando(true)
     setError(null)
+    setFallo(null)
     try {
       const r = await verificarOtp(codigo, canal, valor)
       onVerificado({ ...r, canal, vence: Date.now() + r.expira_en * 1000 })
@@ -319,12 +328,13 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
         {paso === 'codigo' && canal && (
           <>
             <p className="mx-auto mt-3 mb-0 max-w-[400px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
-              {ultimoCanal || reenviarEn > 0 ? `Escribe el código de ${LARGO_OTP} dígitos que enviamos a tu` : 'Te estamos enviando un código de verificación a tu'}{' '}
+              {ultimoCanal || reenviarEn > 0 ? `Escribe el código de ${LARGO_OTP} dígitos que enviamos a tu`
+                : fallo ? 'Intentamos enviarte un código de verificación a tu' : 'Te estamos enviando un código de verificación a tu'}{' '}
               {canal === 'whatsapp' ? 'WhatsApp' : 'correo'}{' '}
               <b className="whitespace-nowrap text-[#8E2A55]">{destino(canal)}</b>.
             </p>
             <div className="mt-4">
-              <CasillasOtp valor={otp} invalido={!!error} describedBy={error ? 'otp-error' : undefined}
+              <CasillasOtp valor={otp} invalido={!!error} describedBy={error ? 'otp-error' : fallo ? 'otp-fallo' : undefined}
                 onCambio={(v) => {
                   setOtp(v)
                   setError(null)
@@ -333,11 +343,22 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
             </div>
             {API_SIMULADA && <p className="m-0 mt-2 font-cormorant text-[13px] text-[#B79AA7] italic">Modo de prueba: el código es {OTP_PRUEBA}</p>}
             {avisoError}
+            {/* No se pudo enviar por un medio: el aviso y, al lado, el envío directo por el otro (sin cambiar de pantalla) */}
+            {fallo && (
+              <p id="otp-fallo" role="alert" className="m-0 mt-3 flex flex-wrap items-center justify-center gap-x-1.5 font-cormorant text-[15px] font-bold text-[#A3305F] italic">
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#C2577F" /><path d="M12 7v6.2M12 16.6v.2" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></svg>
+                No pudimos enviar el código a tu {fallo === 'whatsapp' ? 'WhatsApp' : 'correo'}.
+                <button type="button" className={`${ENLACE} not-italic`} disabled={cargando}
+                  onClick={() => void pedirCodigo(fallo === 'whatsapp' ? 'correo' : 'whatsapp')}>
+                  Enviar por {fallo === 'whatsapp' ? 'correo' : 'WhatsApp'}
+                </button>
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
               <button type="button" className={ENLACE} disabled={reenviarEn > 0 || cargando} onClick={() => void pedirCodigo()}>
                 {reenviarEn > 0 ? `Reenviar código en ${reenviarEn} s` : 'Reenviar código'}
               </button>
-              {canales.length > 1 && (
+              {canales.length > 1 && !fallo && (
                 // Envía el código directo por el otro medio (la espera de 30 s es por invitación: hasta entonces, deshabilitado).
                 <button type="button" className={ENLACE} disabled={reenviarEn > 0 || cargando}
                   onClick={() => { setError(null); void pedirCodigo(canal === 'whatsapp' ? 'correo' : 'whatsapp') }}>

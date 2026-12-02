@@ -6,7 +6,7 @@ import { marcarBloqueo, useCodigoInvitacion, useInvitado } from '../store/invita
 import { img } from './hero/assets'
 import { Brillo } from './hero/Decor'
 import { conf } from './confirmar/assets'
-import { REGLAS_DATOS, erroresDeApi } from './confirmar/campos-datos'
+import { REGLAS_DATOS, erroresDeApi, textoDeApi } from './confirmar/campos-datos'
 import { CampoDato } from './confirmar/CampoDato'
 import { canalInicial, canalesDe, guardarCanal } from './confirmar/canal'
 import type { Verificacion } from './confirmar/ConfirmarEnvio'
@@ -50,10 +50,14 @@ function Tarjeta() {
   const codigo = useCodigoInvitacion()
   /** Nombre que escribió aquí (sin nombre en la invitación): se usa en el "¡Listo!". */
   const [escrito, setEscrito] = useState<{ nombres?: string; ap_paterno?: string; ap_materno?: string }>({})
-  /** Lo que le falta: según la invitación y, tras verificar, según Django. Sin los apellidos que el panel desactivó. */
+  /**
+   * Lo que le falta: según la invitación y, tras verificar, según Django. Un obligatorio se pide siempre (Django manda:
+   * si lo exige, Ajustes cambió); a los opcionales se les quitan los apellidos que el panel desactivó.
+   */
+  const ordenar = (lista: readonly DatoFaltante[]) => ORDEN.filter((d) => lista.includes(d))
   const filtrar = (lista: readonly DatoFaltante[]) =>
-    ORDEN.filter((d) => lista.includes(d) && !(d === 'ap_materno' && inv.sinApMaterno) && !(d === 'ap_paterno' && inv.sinApPaterno))
-  const [faltan, setFaltan] = useState<DatoFaltante[]>(() => filtrar(inv.datosFaltantes ?? []))
+    ordenar(lista).filter((d) => !(d === 'ap_materno' && inv.sinApMaterno) && !(d === 'ap_paterno' && inv.sinApPaterno))
+  const [faltan, setFaltan] = useState<DatoFaltante[]>(() => ordenar(inv.datosFaltantes ?? []))
   /** Opcionales vacíos (`datos_opcionales`): se ofrecen junto a los obligatorios, sin exigirlos. */
   const [opcionales, setOpcionales] = useState<DatoFaltante[]>(() => filtrar(inv.datosOpcionales ?? []))
   /** Campos del formulario, en orden: los obligatorios y los opcionales (un dato no está en ambas listas). */
@@ -81,6 +85,14 @@ function Tarjeta() {
   useEffect(() => precargarModales(), [])
   // Al cambiar de paso el foco vuelve al título (lectores de pantalla y teclado no se quedan en un botón que ya no está).
   useEffect(() => { if (paso !== 'inicio') titulo.current?.focus() }, [paso])
+  /** Campo con error de Django por enfocar cuando ya esté en pantalla (puede haber aparecido con ese mismo error). */
+  const porEnfocar = useRef<DatoFaltante | null>(null)
+  useEffect(() => {
+    const campo = porEnfocar.current
+    if (!campo) return
+    porEnfocar.current = null
+    formulario.current?.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus()
+  })
 
   const revisar = (campo: DatoFaltante, valor: string) => {
     // Opcional: vacío está bien; escrito, se valida.
@@ -111,7 +123,7 @@ function Tarjeta() {
     const pendiente = verificar?.pendiente
     setVerificar(null)
     // Django dice qué falta de verdad (pudo completarlo en otra pestaña o el anfitrión cargarlo); sin el campo, lo de antes.
-    const ahora = v.datos_faltantes ? filtrar(datosFaltantes(v.datos_faltantes)) : faltan
+    const ahora = v.datos_faltantes ? ordenar(datosFaltantes(v.datos_faltantes)) : faltan
     setFaltan(ahora)
     if (Array.isArray(v.datos_opcionales)) setOpcionales(filtrar(datosFaltantes(v.datos_opcionales)))
     if (v.respuesta) setNoAsiste(v.respuesta.asistencia === 'no')
@@ -131,7 +143,7 @@ function Tarjeta() {
     try {
       const r = await completarDatos(codigo, datos, token)
       setEscrito((antes) => ({ ...antes, nombres: datos.nombres ?? antes.nombres, ap_paterno: datos.ap_paterno ?? antes.ap_paterno, ap_materno: datos.ap_materno ?? antes.ap_materno }))
-      const quedan = filtrar(datosFaltantes(r.datos_faltantes))
+      const quedan = ordenar(datosFaltantes(r.datos_faltantes))
       setFaltan(quedan)
       if (Array.isArray(r.datos_opcionales)) setOpcionales(filtrar(datosFaltantes(r.datos_opcionales)))
       // Completó lo que faltaba: la invitación ya abre ("Ver la invitación" y "Confirmar asistencia" la cargan de nuevo).
@@ -148,13 +160,20 @@ function Tarjeta() {
           : undefined
         setVerificar({ aviso: aviso ?? 'Para guardar tus datos necesitamos verificar otra vez que eres tú.', contacto, pendiente: datos })
       } else if (e instanceof ErrorApi && e.status === 400) {
+        const todos = erroresDeApi(e.datos)
         const errs = erroresDeApi(e.datos, ORDEN)
-        setErrores(errs)
         const primero = ORDEN.find((d) => errs[d])
         if (primero) {
+          // Un dato que Django exige y no estaba en el formulario (Ajustes cambió): aparece como obligatorio.
+          setFaltan((antes) => ORDEN.filter((d) => antes.includes(d) || (errs[d] && !opcionales.includes(d))))
+          setErrores(errs)
           setActivo(primero)
-          formulario.current?.querySelector<HTMLElement>(`[name="${primero}"]`)?.focus()
-        } else setErrorEnvio(typeof e.datos.error === 'string' ? e.datos.error : 'Revisa tus datos e inténtalo de nuevo.')
+          porEnfocar.current = primero
+        } else {
+          // Nada que marcar en un campo: el texto de Django, no un "revisa los campos" sin campo marcado.
+          setErrores({})
+          setErrorEnvio(textoDeApi(e.datos, todos))
+        }
       } else setErrorEnvio('No pudimos guardar tus datos. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setEnviando(false)
