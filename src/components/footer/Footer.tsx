@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { imagenes } from '../imagenes';
 import { desplazarA } from '../hero/desplazar';
 import { irAPosicion } from '../../desplazamiento';
-import { SOLO_CONFIRMAR, enlaceInvitacion } from '../../invitacion';
+import { SIN_ENTRADA, SOLO_DATOS, enlaceConfirmar, enlaceInvitacion } from '../../invitacion';
 import { useCodigoInvitacion } from '../../store/invitado';
 
 /**
@@ -158,8 +158,8 @@ export function Footer() {
           <nav aria-label='Secciones de la invitación'>
             <h2 className={TITULO}>La invitación</h2>
             <ul className='m-0 flex list-none flex-col gap-3 p-0'>
-              {SOLO_CONFIRMAR ? (
-                // Vista de solo confirmar: no hay inicio ni vestimenta en la página; se abre la invitación completa.
+              {SIN_ENTRADA ? (
+                // Vistas de solo confirmar o completar datos: no hay inicio ni vestimenta en la página; se abre la invitación completa.
                 <li>
                   <a href={enlaceInvitacion(codigo)} className={ENLACE}>Invitación completa</a>
                 </li>
@@ -174,7 +174,8 @@ export function Footer() {
                 </>
               )}
               <li>
-                <ASeccion id='confirmar'>Confirmar</ASeccion>
+                {/* Completar datos: la sección de confirmar no está en la página; se abre la vista de solo confirmar. */}
+                {SOLO_DATOS ? <a href={enlaceConfirmar(codigo)} className={ENLACE}>Confirmar</a> : <ASeccion id='confirmar'>Confirmar</ASeccion>}
               </li>
             </ul>
           </nav>

@@ -150,8 +150,8 @@
           if (!api || api.charAt(0) === '%') return
           // En desarrollo, como Axios: ruta relativa, que el proxy de Vite reenvía al backend.
           api = '%DEV%' === 'true' ? '' : api.replace(/\/+$/, '').replace(/\/api$/, '')
-          // Misma expresión que RUTA en src/invitacion.ts (/i/<token> o /i/<token>/confirmar)
-          var ruta = location.pathname.match(/^\/i\/([^/]+?)(\/confirmar)?\/?$/)
+          // Misma expresión que RUTA en src/invitacion.ts (/i/<token>, /i/<token>/confirmar o /i/<token>/datos)
+          var ruta = location.pathname.match(/^\/i\/([^/]+?)(?:\/(confirmar|datos))?\/?$/)
           var codigo = (ruta ? decodeURIComponent(ruta[1]) : new URLSearchParams(location.search).get('i') || '').trim()
           if (!codigo) return
           var cabeceras = { Accept: 'application/json' }

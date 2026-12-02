@@ -3,7 +3,7 @@ import { Entrada } from './components/hero/Entrada'
 import { iniciarAudio, prepararAudio } from './components/hero/sonidos'
 import { decodificarMusica, precargarMusica } from './components/hero/musica'
 import { precargarImagenesHero } from './components/hero/assets'
-import { SOLO_CONFIRMAR, nombreInvitado } from './invitacion'
+import { SIN_ENTRADA, SOLO_DATOS, nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
 import { CargandoInvitacion, ErrorInvitacion } from './components/ErrorInvitacion'
 import { cssCargado, cssListo } from './css'
@@ -14,6 +14,8 @@ const Secciones = lazy(cargarSecciones)
 /** Vista de solo confirmar (/i/<token>/confirmar): la sección de confirmación y el pie, en su propio chunk. */
 const cargarSoloConfirmar = () => import('./components/SoloConfirmar')
 const SoloConfirmar = lazy(cargarSoloConfirmar)
+/** Página para completar los datos que faltan (/i/<token>/datos): también en su propio chunk. */
+const CompletarDatos = lazy(() => import('./components/CompletarDatos'))
 
 /** Tope de espera en la entrada: pasado esto se deja entrar aunque falten imágenes (siguen bajando). */
 const ESPERA_MAXIMA_MS = 20000
@@ -45,7 +47,8 @@ function App() {
   // La descarga no se muestra; si al tocar la entrada aún falta algo (las secciones o las imágenes
   // de la apertura), el velo dice "Preparando tu invitación…" y la escena arranca sola al terminar
   // (o a los ESPERA_MAXIMA_MS: con mala señal no se queda trabada). La música no se espera.
-  const valida = invitado.estado === 'listo'
+  // Bloqueada por datos incompletos: no se abre (ni se descarga la escena); solo /datos funciona.
+  const valida = invitado.estado === 'listo' && !invitado.datos.bloqueada
   // Avance: cada imagen del hero es un paso y el código de las secciones, otro (si no, la barra podía
   // quedarse llena esperándolo).
   const [imagenesHechas, setImagenesHechas] = useState({ hechas: 0, total: 0 })
@@ -54,8 +57,8 @@ function App() {
   const progreso = imagenesHechas.total ? (imagenesHechas.hechas + (seccionesListas ? 1 : 0)) / pasos : 0
   const [preparada, setPreparada] = useState(false)
   useEffect(() => {
-    // La vista de solo confirmar no tiene entrada ni hero: no hace falta nada de esto.
-    if (!valida || SOLO_CONFIRMAR) return
+    // Las vistas de solo confirmar y de completar datos no tienen entrada ni hero: no hace falta nada de esto.
+    if (!valida || SIN_ENTRADA) return
     let vigente = true
     const listo = () => vigente && setPreparada(true)
     const imagenes = precargarImagenesHero((hechas, total) => setImagenesHechas({ hechas, total }))
@@ -91,7 +94,7 @@ function App() {
   const [avanceDatos, setAvanceDatos] = useState(0)
   const esperandoDatos = invitado.estado === 'cargando'
   useEffect(() => {
-    if (!esperandoDatos || SOLO_CONFIRMAR) return
+    if (!esperandoDatos || SIN_ENTRADA) return
     const t = window.setTimeout(() => setAdelantada(true), Math.max(0, ESPERA_CARGA_MS - performance.now()))
     return () => window.clearTimeout(t)
   }, [esperandoDatos])
@@ -119,12 +122,14 @@ function App() {
   // Sin un código válido no se muestra la invitación.
   if (!css || !cargaMinima || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
-  if (SOLO_CONFIRMAR) {
+  // Datos incompletos: aviso amable en la invitación y en /confirmar; /datos sí abre, para completarlos.
+  if (invitado.estado === 'listo' && invitado.datos.bloqueada && !SOLO_DATOS) return <ErrorInvitacion motivo="bloqueada" />
+  if (SIN_ENTRADA) {
     // Sin entrada: se espera a tener los datos con la pantalla de carga, que sigue mientras baja el chunk.
     if (esperandoDatos) return <CargandoInvitacion />
     return (
       <Suspense fallback={<CargandoInvitacion />}>
-        <SoloConfirmar />
+        {SOLO_DATOS ? <CompletarDatos /> : <SoloConfirmar />}
       </Suspense>
     )
   }
@@ -140,7 +145,8 @@ function App() {
         </Suspense>
       )}
       {/* Siempre en el mismo lugar del árbol: si se adelantó, al llegar los datos no se vuelve a montar */}
-      <Entrada invitado={invitado.estado === 'listo' ? nombreInvitado(invitado.datos) || undefined : undefined} onEntrar={entrar} lista={preparada}
+      {/* Sin nombre (`modo_formulario`: lo escribe en el formulario): "Con cariño para ti" */}
+      <Entrada invitado={invitado.estado === 'listo' ? nombreInvitado(invitado.datos) || 'ti' : undefined} onEntrar={entrar} lista={preparada}
         progreso={!adelantada ? progreso : valida ? PARTE_DATOS + (1 - PARTE_DATOS) * progreso : avanceDatos}
         paso={(adelantada ? 1 - PARTE_DATOS : 1) / pasos} bloqueada={adelantada && !preparada} />
     </>

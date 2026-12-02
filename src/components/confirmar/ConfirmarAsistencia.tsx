@@ -18,9 +18,12 @@ import { altoPantalla as altoDePantalla } from '../hero/pantalla'
 import { precargarModales } from './cargar-modales'
 import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
-import { nombreInvitado } from '../../invitacion'
-import { useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
-import { ErrorApi, enviarRespuesta, type Canal, type DetalleRespuesta, type RespuestaApi } from '../../api'
+import { INVITADO_GENERICO, enlaceDatos, nombreInvitado } from '../../invitacion'
+import { marcarBloqueo, useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
+import { DATOS_FALTANTES, ErrorApi, enviarRespuesta, type Canal, type DatoFaltante, type DetalleRespuesta, type RespuestaApi } from '../../api'
+import { REGLAS_DATOS, erroresDeApi, valorDato } from './campos-datos'
+import { Aviso, CampoDato } from './CampoDato'
+import { canalInicial, guardarCanal } from './canal'
 
 /*
  * Réplica de "Libro de cuento · Formulario PC".
@@ -40,20 +43,22 @@ const ALTO_COLUMNA = 368 + 4 + 349
 const FORM_DESDE = 30
 const FORM_HASTA = 368 + 4 + 336
 /**
- * Alto (sin escalar) del formulario abierto con «¡Ahí estaré!» (medido; actualizarlo si cambian sus campos).
- * Cerrado, con el candado, ya mide esto: al abrirse se despliega dentro y la sección no crece de golpe.
- * Incluye el renglón reservado del aviso bajo el botón. En el celular es el caso más alto, el de un menor (el bloque
- * del tutor ocupa tres renglones), y va también en confirmar.css (`.xf-movil .xf-form`) con el mismo valor.
+ * Alto del formulario: no es fijo, depende de los campos que Ajustes activa y de los datos que le faltan. Cerrado (con
+ * el candado) lleva debajo una copia invisible de sus campos abiertos (vea `campos` en Formulario), así mide lo mismo
+ * que abierto en cualquier combinación, en PC y en celular, y al abrirse no salta. Ese alto (`reservado`) llega a la
+ * sección para centrar la columna (PC) y escalar el lienzo (celular).
  */
-const FORM_ABIERTO_PC = 773
-const FORM_ABIERTO_MOVIL = 852
+/** PC: tramo de la columna derecha (marco del regalo → pie del pergamino) con el que el formulario se alinea. */
+const TRAMO_COLUMNA = FORM_HASTA - FORM_DESDE
 /** La columna derecha queda centrada en el lienzo. */
 const COLUMNA_TOP = (ALTO - ALTO_COLUMNA) / 2
 /**
  * PC: el formulario mide más que el tramo marco del regalo → pie del pergamino (FORM_HASTA − FORM_DESDE): la
  * columna baja la mitad de la diferencia para quedar centrada verticalmente respecto del formulario.
  */
-const CENTRAR_COLUMNA = Math.max(0, (FORM_ABIERTO_PC - (FORM_HASTA - FORM_DESDE)) / 2)
+const centrarColumnaPara = (altoForm: number) => Math.max(0, (altoForm - TRAMO_COLUMNA) / 2)
+/** PC: un formulario más bajo que ese tramo (pocos campos) baja la mitad de la diferencia: queda centrado con la columna. */
+const centrarFormPara = (altoForm: number) => Math.max(0, (TRAMO_COLUMNA - altoForm) / 2)
 /** El lienzo se centra en el espacio que queda bajo este margen (como `top:20px` del diseño). */
 const MARGEN_SUP = 20
 /** PC: aire bajo el formulario cuando el lienzo crece (vea altoPC): el mismo que tiene encima, para que quede centrado. */
@@ -163,10 +168,15 @@ const ESCALA_REGALO_MOVIL = ANCHO_MOVIL / 540
 const ARRIBA_MOVIL = 62
 const SEPARACION_MOVIL = 8
 /**
- * Alto (sin escalar) del formulario abierto con edad y apellido materno + separación + regalo. Si no cabe
- * en la pantalla, el lienzo se achica para que formulario y regalo se vean juntos sin desplazarse.
+ * Celular: alto (sin escalar) del lienzo con el formulario medido + separación + regalo. Si no cabe en la pantalla, el
+ * lienzo se achica para que formulario y regalo se vean juntos, pero no menos de PISO_MOVIL de la escala por ancho:
+ * con muchos campos (registro externo) en un celular bajo, el regalo queda debajo (se llega desplazándose) antes que
+ * volver ilegible el formulario.
  */
-const ALTO_MOVIL = FORM_ABIERTO_MOVIL + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
+const altoMovil = (altoForm: number) => altoForm + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
+const PISO_MOVIL = 0.8
+/** Celular: alto aproximado del formulario antes de medirlo (el de registro interno con todo activo). */
+const FORM_MOVIL_INICIAL = 760
 const cajaDelLibro = (ancho: number, alto: number) => ({
   ancho: Math.min(((alto - 96) * 9) / 16, ancho - 32, 472.5),
   alto: Math.min(alto - 96, ((ancho - 32) * 16) / 9, 840),
@@ -177,7 +187,7 @@ const LIMITE_MOVIL = 768
 function useEscala(ref: RefObject<HTMLElement | null>) {
   // `movil` arranca ya bien (el observador corrige después la medida exacta): si empezara en false,
   // el primer render en el celular montaría las mariposas de escritorio y las descargaría.
-  const [medida, setMedida] = useState(() => ({ escala: 1, movil: document.documentElement.clientWidth < LIMITE_MOVIL, ancho: 0, alto: 0 }))
+  const [medida, setMedida] = useState(() => ({ escala: 1, movil: document.documentElement.clientWidth < LIMITE_MOVIL, ancho: 0, alto: 0, disponible: 0 }))
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -189,8 +199,9 @@ function useEscala(ref: RefObject<HTMLElement | null>) {
       const caja = cajaDelLibro(width, altoPantalla)
       // En PC esta escala supone el lienzo de ALTO; el componente la corrige con el alto real (vea escalaPC).
       setMedida(width < LIMITE_MOVIL
-        ? { escala: Math.min(caja.ancho / ANCHO_MOVIL, (altoPantalla - ARRIBA_MOVIL - 10) / ALTO_MOVIL), movil: true, ancho: width, alto: height }
-        : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false, ancho: width, alto: height })
+        // Celular: `escala` es la del ancho del libro; el componente la reduce si formulario + regalo no caben en `disponible`
+        ? { escala: caja.ancho / ANCHO_MOVIL, movil: true, ancho: width, alto: height, disponible: altoPantalla - ARRIBA_MOVIL - 10 }
+        : { escala: Math.min(1, (height - MARGEN_SUP - 24) / ALTO, (width - 32) / ANCHO), movil: false, ancho: width, alto: height, disponible: 0 })
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -321,52 +332,76 @@ function Dato({ icono, children, tam = 16 }: { icono: ReactNode; children: React
 /** Reglas de los campos que el invitado completa: devuelven el mensaje si algo falta o no es válido. */
 /** Largo máximo del mensaje para la quinceañera. */
 const LARGO_MENSAJE = 150
-const LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+$/
 const REGLAS: Record<string, (v: string) => string | null> = {
-  nombres: (v) => {
-    if (!v) return 'Escribe tus nombres'
-    if (!LETRAS.test(v)) return 'Usa solo letras'
-    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
-  },
-  ap_paterno: (v) => {
-    if (!v) return 'Falta tu apellido paterno'
-    if (!LETRAS.test(v)) return 'Usa solo letras'
-    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
-  },
   edad: (v) => {
     if (!v) return 'Cuéntanos tu edad'
     const n = Number(v)
     return Number.isInteger(n) && n >= 1 && n <= 120 ? null : 'Escribe una edad entre 1 y 120'
   },
-  ap_materno: (v) => {
-    if (!v) return 'Falta tu apellido materno'
-    if (!LETRAS.test(v)) return 'Usa solo letras'
-    return v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length >= 2 ? null : 'Escribe al menos 2 letras'
-  },
+  ...REGLAS_DATOS,
   alergias: (v) => (v.length > 120 ? 'Máximo 120 caracteres' : null),
   mensaje: (v) => (v.length > LARGO_MENSAJE ? `Máximo ${LARGO_MENSAJE} caracteres` : null),
   consentimiento: (v) => (v ? null : 'Necesitamos tu autorización para registrar tu respuesta'),
   canal_confirmacion: (v) => (v === 'whatsapp' || v === 'correo' ? null : 'Elige dónde quieres recibir tu código y tu confirmación'),
 }
 /** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
-const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
-/** Medio elegido para recibir el código y la confirmación, por invitación (vea `canalGuardado`). */
-const CLAVE_CANAL = 'xv-canal:'
-function leerCanal(codigo: string | null) {
-  try { return codigo ? localStorage.getItem(CLAVE_CANAL + codigo) : null } catch { return null }
-}
+const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'dni', 'telefono', 'correo', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
+/**
+ * Datos que el anfitrión volvió obligatorios después de registrarlo (`datos_faltantes`): se piden en el formulario
+ * solo si le faltan. El apellido materno no va aquí: tiene su propio campo, que se pide siempre.
+ */
+const DATOS_EN_FORMULARIO = ['dni', 'telefono', 'correo'] as const satisfies readonly DatoFaltante[]
+
+/** La verificación con código aún sirve (se llama solo al enviar, fuera del render). */
+const vigente = (vence: number) => vence > Date.now()
 
 /** Nombre de cada medio de confirmación. */
 const NOMBRE_CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', correo: 'Correo' }
 
 /** Globito bajo el campo con lo que falta, con una flechita que apunta al campo. */
-function Aviso({ campo, texto, derecha = false }: { campo: string; texto?: string; derecha?: boolean }) {
-  if (!texto) return null
+/** Alergias y mensaje, configurables en el panel (activo / obligatorio). */
+type PropsCampoLibre = {
+  obligatorio?: boolean
+  /** Copia invisible (formulario cerrado, vea `campos` en Formulario): sin nombre, id ni eventos. */
+  medidor?: boolean
+  className?: string
+  validacion?: {
+    name: string
+    'aria-invalid'?: boolean
+    'aria-describedby'?: string
+    onFocus: () => void
+    onBlur: (e: { currentTarget: { value: string } }) => void
+    onChange: (e: { currentTarget: { value: string } }) => void
+  }
+  aviso?: string
+}
+const etiquetaLibre = (obligatorio?: boolean) => (obligatorio ? ' *' : <> <em>(opcional)</em></>)
+
+function CampoAlergias({ obligatorio, medidor, validacion, aviso, className = '' }: PropsCampoLibre) {
   return (
-    <span id={`${campo}-aviso`} className={`xf-aviso ${derecha ? 'xf-aviso-der' : ''}`}>
-      <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#C2577F" /><path d="M12 7v6.2M12 16.6v.2" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></svg>
-      {texto}
-    </span>
+    <div className={`xf-field min-w-0 ${className}`}>
+      <label className="xf-label" htmlFor={medidor ? undefined : 'alergias'}>Alergias<span className="xf-solo-pc"> o restricciones</span>{etiquetaLibre(obligatorio)}</label>
+      <input className="xf-input" id={medidor ? undefined : 'alergias'} type="text" required={obligatorio} tabIndex={medidor ? -1 : undefined}
+        placeholder={obligatorio ? 'Si no tienes, escribe «Ninguna»' : 'Ej.: mariscos, sin gluten'} maxLength={120} {...(medidor ? {} : validacion)} />
+      {!medidor && <Aviso campo="alergias" texto={aviso} />}
+    </div>
+  )
+}
+
+function CampoMensaje({ obligatorio, medidor, validacion, aviso, largo = 0, onLargo }: PropsCampoLibre & { largo?: number; onLargo?: (n: number) => void }) {
+  return (
+    <div className="xf-field">
+      <div className="flex items-baseline justify-between gap-2">
+        <label className="xf-label" htmlFor={medidor ? undefined : 'mensaje'}>Unas palabras para {QUINCEANERA.nombre}{etiquetaLibre(obligatorio)}</label>
+        <span aria-live={medidor ? undefined : 'polite'} className={`font-cormorant text-[13px] italic ${largo >= LARGO_MENSAJE ? 'font-bold text-[#A3305F]' : 'text-[#A9798C]'}`}>
+          {largo}/{LARGO_MENSAJE}
+        </span>
+      </div>
+      <textarea className="xf-input" id={medidor ? undefined : 'mensaje'} rows={2} required={obligatorio} tabIndex={medidor ? -1 : undefined}
+        placeholder="Escríbele un deseo para su gran noche…" maxLength={LARGO_MENSAJE} {...(medidor ? {} : validacion)}
+        onInput={(e) => onLargo?.(e.currentTarget.value.length)} />
+      {!medidor && <Aviso campo="mensaje" texto={aviso} />}
+    </div>
   )
 }
 
@@ -377,7 +412,14 @@ const CORAZON = 'M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3
  * Modal para confirmar que no asistirá: explica qué pasa al confirmar y permite dejar un mensaje.
  * Se muestra en un portal (fuera del lienzo escalado) para que siempre tenga su tamaño real.
  */
-function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConfirmar: (mensaje: string) => void; onVolver: () => void; /** Había confirmado que asistía. */ yaConfirmo?: boolean }) {
+function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false, sinMensaje = false }: {
+  onConfirmar: (mensaje: string) => void
+  onVolver: () => void
+  /** Había confirmado que asistía. */
+  yaConfirmo?: boolean
+  /** El panel desactivó el mensaje: no se pide. */
+  sinMensaje?: boolean
+}) {
   const [mensaje, setMensaje] = useState('')
   const volver = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -420,16 +462,18 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConf
         <p className="mx-auto mt-2 mb-0 max-w-[360px] font-cormorant text-[15px] leading-snug text-[#8A5A6E] italic">
           Si luego cambias de opinión, podrás volver a responder desde aquí.
         </p>
-        <div className="xf-field mt-4 text-left">
-          <label className="xf-label" htmlFor="mensaje_no">Mensaje para {QUINCEANERA.nombre} <em>(opcional)</em></label>
-          <input className="xf-input" id="mensaje_no" type="text" placeholder="Unas palabras para ella…" maxLength={LARGO_MENSAJE} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />
-        </div>
+        {!sinMensaje && (
+          <div className="xf-field mt-4 text-left">
+            <label className="xf-label" htmlFor="mensaje_no">Mensaje para {QUINCEANERA.nombre} <em>(opcional)</em></label>
+            <input className="xf-input" id="mensaje_no" type="text" placeholder="Unas palabras para ella…" maxLength={LARGO_MENSAJE} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />
+          </div>
+        )}
         <div className="xf-botones mt-5 flex flex-wrap items-center justify-center gap-3">
           <button ref={volver} type="button" onClick={onVolver}
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#C2577F]">
             Volver
           </button>
-          <button type="button" onClick={() => onConfirmar(mensaje.trim())} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
+          <button type="button" onClick={() => onConfirmar(sinMensaje ? '' : mensaje.trim())} className="xf-btn h-11! px-6! text-[12px]!"><Brillo />
             No podré asistir
           </button>
         </div>
@@ -441,7 +485,7 @@ function ModalNoAsistire({ onConfirmar, onVolver, yaConfirmo = false }: { onConf
 
 
 /** Formulario de confirmación. Aún sin envío a un servidor: valida y muestra el agradecimiento. */
-function Formulario() {
+function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
   const [asiste, setAsiste] = useState<boolean | null>(null)
   const [lazo, setLazo] = useState<'atado' | 'soltando' | 'suelto'>('atado')
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviado'>('editando')
@@ -451,12 +495,32 @@ function Formulario() {
   const formulario = useRef<HTMLFormElement>(null)
   /** Datos que vinieron cifrados en el enlace: esos campos quedan bloqueados; el resto se completa a mano. */
   const inv = useInvitado()
-  const bloqueado: Record<string, boolean> = {
-    nombres: !!inv.nombres,
-    ap_paterno: !!inv.apPaterno,
-    // El apellido materno se pide siempre (viene relleno si ya lo conocemos) y siempre se envía.
-    ap_materno: false,
-  }
+  /**
+   * Datos que Django pidió al rechazar un "si" (400 con `errores.<campo>`) sin que la lista los trajera: respaldo para
+   * un backend que aún no manda `datos_faltantes_si_asiste` (tras un "no", `datos_faltantes` viene vacío).
+   */
+  const [faltanAdemas, setFaltanAdemas] = useState<DatoFaltante[]>([])
+  /** Se le exigiría al confirmar (`datos_faltantes_si_asiste`, o lo pidió Django) y el panel no lo desactivó. */
+  const falta = (d: DatoFaltante) => (!!inv.datosFaltantesSiAsiste?.includes(d) || faltanAdemas.includes(d))
+    && !(d === 'ap_paterno' && inv.sinApPaterno) && !(d === 'ap_materno' && inv.sinApMaterno)
+  // Registrado solo con su correo o celular (`modo_formulario`): se pide únicamente lo que está en `datos_faltantes`,
+  // nombres y apellidos incluidos (el materno no se pide si no está ahí).
+  /*
+   * Registro externo (`modo_formulario: true`): el anfitrión lo registró solo con su correo o celular y el formulario
+   * pide lo que esté en `datos_faltantes_si_asiste` (nombres y apellidos incluidos).
+   * Registro interno (`modo_formulario: false`): el anfitrión registra sus datos en el panel; el formulario no pide
+   * ningún dato de registro (ni nombres, apellidos, DNI, correo o celular), aunque falten: solo confirma. Lo que falte
+   * se completa en /i/<token>/datos.
+   */
+  // Registro externo y apellido materno activo en Ajustes: se pide siempre (el invitado da sus datos); obligatorio
+  // solo si Ajustes lo marca así (llega en `datos_faltantes_si_asiste`), si no, opcional. Django lo acepta en ambos casos.
+  const maternoOpcional = !!inv.modoFormulario && !inv.sinApMaterno && !falta('ap_materno')
+  const bloqueado: Record<string, boolean> = inv.modoFormulario
+    ? { nombres: !falta('nombres'), ap_paterno: !falta('ap_paterno'), ap_materno: !!inv.sinApMaterno }
+    : { nombres: true, ap_paterno: true, ap_materno: true }
+  // Alergias y mensaje que el panel desactivó: no se muestran, no se validan ni se envían.
+  bloqueado.alergias = !!inv.sinAlergias
+  bloqueado.mensaje = !!inv.sinMensaje
   /**
    * Medios por los que puede recibir la confirmación: los que tiene la invitación (vienen enmascarados).
    * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido. Por ahí mismo se le envía el código de verificación.
@@ -486,14 +550,16 @@ function Formulario() {
    * en otro dispositivo o antes de recordarlo aquí); con un solo medio, ese. Con él, los modales de verificación envían el
    * código directo; sin él, preguntan por dónde.
    */
-  const [canalGuardado, setCanalGuardado] = useState<Canal | null>(() => {
-    const guardado = leerCanal(codigo)
-    return canales.find((c) => c === guardado) ?? canales.find((c) => c === inv.canalPreferido) ?? (canales.length === 1 ? canales[0] : null)
-  })
+  const [canalGuardado, setCanalGuardado] = useState<Canal | null>(() => canalInicial(codigo, canales, inv.canalPreferido))
   const recordarCanal = (c: Canal) => {
     setCanalGuardado(c)
-    try { if (codigo) localStorage.setItem(CLAVE_CANAL + codigo, c) } catch { /* sin almacenamiento: dura esta visita */ }
+    guardarCanal(codigo, c)
   }
+  /** DNI, celular o correo que le faltan (vea DATOS_EN_FORMULARIO): se quitan de la lista al enviarlos. */
+  const [porCompletar, setPorCompletar] = useState<DatoFaltante[]>(() =>
+    inv.modoFormulario ? DATOS_EN_FORMULARIO.filter((d) => inv.datosFaltantesSiAsiste?.includes(d)) : [])
+  /** Datos de registro que envió en esta visita (registro externo): ya no hace falta ir a /datos por ellos. */
+  const [completadosAqui, setCompletadosAqui] = useState<DatoFaltante[]>([])
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   /**
    * Envía la respuesta a Django. Los datos bloqueados (los que vinieron de la API) no se envían: Django ya los tiene
@@ -544,7 +610,16 @@ function Formulario() {
     setErrorEnvio(null)
   }
   /** Apellido materno que escribió al responder (si la invitación no lo tenía), para mostrar su nombre completo. */
-  const [apMaternoEnviado, setApMaternoEnviado] = useState<string | null>(null)
+  const [nombreEnviado, setNombreEnviado] = useState<{ nombres?: string; ap_paterno?: string; ap_materno?: string }>({})
+  /** Guarda el nombre y los apellidos que escribió en la respuesta (si la invitación no los tenía). */
+  const recordarNombre = (r: RespuestaApi) => setNombreEnviado((antes) => ({
+    nombres: r.nombres || antes.nombres,
+    ap_paterno: r.ap_paterno || antes.ap_paterno,
+    ap_materno: r.ap_materno || antes.ap_materno,
+  }))
+  /** Nombre completo para mostrar: el de la invitación o lo que escribió; sin ninguno, el genérico. */
+  const nombreCompleto = [nombreEnviado.nombres || inv.nombres, nombreEnviado.ap_paterno || inv.apPaterno, nombreEnviado.ap_materno || inv.apMaterno]
+    .filter(Boolean).join(' ') || INVITADO_GENERICO
   /**
    * Datos con los que confirmó ("si") en esta visita: si luego dice que no y vuelve a confirmar, se reenvían tal cual
    * en vez de pedírselos otra vez.
@@ -587,7 +662,7 @@ function Formulario() {
     const respuesta: RespuestaApi = { codigo, asistencia: datos.asistencia === 'no' ? 'no' : 'si' }
     for (const [campo, valor] of Object.entries(datos)) {
       if (campo === 'asistencia' || bloqueado[campo]) continue
-      const v = String(valor).trim()
+      const v = campo === 'telefono' ? valorDato('telefono', String(valor)) : String(valor).trim()
       if (v) respuesta[campo] = v
     }
     setErrorEnvio(null)
@@ -604,7 +679,23 @@ function Formulario() {
       if (r?.confirmacion?.enviada) recordarCanal(r.confirmacion.canal)
       setEstado('enviado')
       setRespondida(respuesta.asistencia)
-      if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
+      recordarNombre(respuesta)
+      // Datos que le faltaban y acaba de enviar: ya no se piden y la tarjeta de sus datos los muestra.
+      const enviados = DATOS_FALTANTES.filter((d) => respuesta[d])
+      if (enviados.length) setCompletadosAqui((antes) => [...antes, ...enviados.filter((d) => !antes.includes(d))])
+      const completados = porCompletar.filter((d) => respuesta[d])
+      if (completados.length) {
+        setPorCompletar((antes) => antes.filter((d) => !completados.includes(d)))
+        setVerificada((v) => v && {
+          ...v,
+          datos: {
+            ...v.datos,
+            ...(respuesta.dni ? { tipo_doc: v.datos.tipo_doc ?? 'DNI', documento: respuesta.dni } : {}),
+            ...(respuesta.correo ? { correo: respuesta.correo } : {}),
+            ...(respuesta.telefono ? { telefono: respuesta.telefono } : {}),
+          },
+        })
+      }
       if (respuesta.asistencia === 'si') {
         const campos: Record<string, string> = {}
         for (const [campo, valor] of Object.entries(respuesta)) if (campo !== 'codigo' && campo !== 'asistencia' && valor) campos[campo] = valor
@@ -624,11 +715,33 @@ function Formulario() {
           ? (e.datos.contacto as { whatsapp?: string | null; correo?: string | null })
           : undefined
         setReverificar({ datos, aviso: aviso ?? 'Para enviar tu respuesta necesitamos verificar otra vez que eres tú.', contacto })
+      } else if (e instanceof ErrorApi && e.status === 409 && e.datos.motivo === 'datos_incompletos') {
+        // Se bloqueó mientras tenía la página abierta (el anfitrión volvió obligatorio un dato): App muestra el aviso
+        // "Tu invitación aún no está lista" en lugar de la invitación. El permiso no se consumió.
+        marcarBloqueo(true)
       } else if (e instanceof ErrorApi && e.status === 409 && respuesta.asistencia === 'si') {
         // Ya estaba confirmada (p. ej. confirmó desde otro dispositivo): no es un error, se muestra como confirmada.
         setRespondida('si')
         setDetalle(null)
-        if (respuesta.ap_materno) setApMaternoEnviado(respuesta.ap_materno)
+        recordarNombre(respuesta)
+      } else if (e instanceof ErrorApi && e.status === 400 && respuesta.edad && Object.keys(erroresDeApi(e.datos, ORDEN_CAMPOS)).length) {
+        // Django rechazó algún dato (p. ej. el DNI o el celular que le faltaban): se marca en su campo, como los nuestros.
+        const errs = erroresDeApi(e.datos, ORDEN_CAMPOS)
+        if (inv.modoFormulario) {
+          // Le pide un dato que no sabíamos que faltaba (el GET no lo decía): se agrega al formulario.
+          const nuevos = DATOS_EN_FORMULARIO.filter((d) => errs[d] && !porCompletar.includes(d))
+          if (nuevos.length) setPorCompletar((antes) => [...antes, ...nuevos])
+          // Nombres y apellidos (en registro externo solo se piden si faltan): también aparecen sus campos.
+          const otros = DATOS_FALTANTES.filter((d) => errs[d] && !faltanAdemas.includes(d))
+          if (otros.length) setFaltanAdemas((antes) => [...antes, ...otros])
+        } else {
+          // Registro interno: no hay campos de registro en el formulario. Si Django igual los reclamara, no se marcan
+          // (no existen): se avisa abajo, junto al botón.
+          for (const d of DATOS_FALTANTES) delete errs[d]
+          if (!Object.keys(errs).length) setErrorEnvio('No pudimos registrar tu respuesta. Escríbenos y lo resolvemos.')
+        }
+        setErrores(errs)
+        setFaltan(Object.keys(errs).length > 0)
       } else if (e instanceof ErrorApi && e.status === 400 && respuesta.asistencia === 'si' && !respuesta.edad) {
         // Se intentó reutilizar sus datos y Django no los tiene: se le piden en el formulario.
         volverAResponder()
@@ -645,6 +758,12 @@ function Formulario() {
   const [activo, setActivo] = useState<string | null>(null)
   const [verPolitica, setVerPolitica] = useState(false)
   const [largoMensaje, setLargoMensaje] = useState(0)
+  /**
+   * Alto (sin escalar) del formulario cerrado, que ya lleva la copia invisible de sus campos abiertos: lo mide el
+   * propio formulario (fuentes, ancho y combinación de campos reales) y lo conserva al abrirse como alto mínimo, así no
+   * salta ni al abrirse ni si después aparece la autorización de un menor (la copia la incluye: es el caso más alto).
+   */
+  const [reservado, setReservado] = useState(0)
   /** Menores de 14 años: la autorización la da su madre, padre o tutor (política, punto 6). */
   /**
    * Edad: lo que va escribiendo (`edadEscrita`) y la edad "terminada" (`edad`), que es la que decide si es menor.
@@ -660,6 +779,20 @@ function Formulario() {
   }, [edadEscrita, edad])
   const esMenor = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) < EDAD_AUTORIZA
   const menor = esMenor(edad)
+  const cerrado = !respondida && lazo !== 'suelto'
+  useLayoutEffect(() => {
+    const el = formulario.current
+    if (!cerrado || !el) return
+    const medir = () => setReservado(el.offsetHeight)
+    medir()
+    // Fuentes que llegan después, cambio de ancho (rotación) o campos que aparecen: se vuelve a medir.
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [cerrado])
+  useEffect(() => {
+    if (reservado) onReservado?.(reservado)
+  }, [onReservado, reservado])
   const [tutor, setTutor] = useState<Tutor | null>(null)
   const [verTutor, setVerTutor] = useState(false)
   /** Datos listos para enviar, a la espera de que confirme el compromiso en el modal. */
@@ -668,8 +801,15 @@ function Formulario() {
 
   const regla = (campo: string, valor: string, esMenorAhora = menor) => {
     if (bloqueado[campo]) return null
+    // Apellido materno opcional (registro externo, no obligatorio en Ajustes): vacío está bien; escrito, se valida.
+    if (campo === 'ap_materno' && maternoOpcional && !valor) return null
+    // Alergias y mensaje obligatorios (panel): solo aquí, en el "sí" con formulario.
+    if (campo === 'alergias' && inv.alergiasObligatorio && !valor) return 'Si no tienes alergias, escribe «Ninguna»'
+    if (campo === 'mensaje' && inv.mensajeObligatorio && !valor) return `Escribe unas palabras para ${QUINCEANERA.nombre}`
     // Sin WhatsApp ni correo en la invitación no hay qué elegir (Django usa el medio del código).
     if (campo === 'canal_confirmacion' && !canales.length) return null
+    // DNI, celular y correo solo se piden si le faltan.
+    if ((DATOS_EN_FORMULARIO as readonly string[]).includes(campo) && !porCompletar.includes(campo as DatoFaltante)) return null
     let error = REGLAS[campo](valor)
     // Menor de 14: la autorización debe darla su madre, padre o tutor (no vale la casilla propia).
     if (campo === 'consentimiento' && esMenorAhora && valor !== 'tutor') error = AVISO_TUTOR
@@ -703,7 +843,7 @@ function Formulario() {
    * verificarse la envía. En ningún caso se pide otra confirmación: la tarjeta muestra después sus datos.
    */
   const enviarOVerificar = (datos: Record<string, FormDataEntryValue>) => {
-    if (verificacion && verificacion.vence > Date.now()) void registrar(datos, verificacion.token)
+    if (verificacion && vigente(verificacion.vence)) void registrar(datos, verificacion.token)
     else setPorEnviar(datos)
   }
   const enviar = (e: FormEvent<HTMLFormElement>) => {
@@ -759,12 +899,156 @@ function Formulario() {
     </a>
   )
 
+  /*
+   * Filas del formulario, con una regla general (no por combinación):
+   * 1. Datos de registro que se piden (nombres, ap. paterno, ap. materno, DNI, celular, en ese orden) de a dos por fila,
+   *    del mismo ancho; si sobra uno, ocupa la fila entera (sin huecos ni campos angostos sueltos).
+   * 2. El correo, siempre en su propia fila (es largo).
+   * 3. La edad (corta, 110px) comparte fila con las alergias; sin alergias, se suma a los datos del punto 1.
+   * 4. El mensaje, la pregunta del canal y la autorización, cada uno en su fila.
+   */
+  const conAlergias = !inv.sinAlergias
+  const cortos = [
+    ...(['nombres', 'ap_paterno', 'ap_materno'] as const).filter((d) => !bloqueado[d]),
+    ...(['dni', 'telefono'] as const).filter((d) => porCompletar.includes(d)),
+    ...(conAlergias ? [] : ['edad' as const]),
+  ]
+  const filas: (typeof cortos)[] = []
+  for (let n = 0; n < cortos.length; n += 2) filas.push(cortos.slice(n, n + 2))
+  const campoEdad = (ancho?: CSSProperties) => (
+    <div key="edad" className="xf-field min-w-0 flex-1" style={ancho}>
+      <label className="xf-label" htmlFor="edad">Edad *</label>
+      <input className="xf-input" id="edad" type="text" inputMode="numeric" maxLength={3} placeholder="—" required {...validacion('edad')}
+        onChange={(e) => {
+          const v = e.currentTarget.value.replace(/\D/g, '')
+          if (v !== e.currentTarget.value) e.currentTarget.value = v
+          setEdadEscrita(v)
+          if (errores.edad) revisar('edad', v)
+          // Al cambiar de grupo de edad, el aviso de autorización pendiente ya no aplica.
+          if (errores.consentimiento) setErrores(({ consentimiento: _, ...resto }) => resto)
+        }}
+        onBlur={(e) => {
+          // Al salir del campo la edad se da por terminada sin esperar.
+          setEdad(e.currentTarget.value)
+          revisar('edad', e.currentTarget.value)
+          setActivo(null)
+        }} />
+      <Aviso campo="edad" texto={activo === 'edad' ? errores.edad : undefined} />
+    </div>
+  )
+  const campoCorto = (c: (typeof cortos)[number]) => c === 'edad' ? campoEdad() : (
+    // Apellido materno: opcional en registro externo si Ajustes no lo exige; si la invitación ya lo trae, viene escrito
+    <CampoDato key={c} campo={c} validacion={validacion(c)} aviso={activo === c ? errores[c] : undefined}
+      requerido={c !== 'ap_materno' || !maternoOpcional} inicial={c === 'ap_materno' ? inv.apMaterno ?? undefined : undefined} />
+  )
+  /** Campos abiertos. `fantasma`: la copia invisible que da el alto al formulario cerrado (con la autorización de un menor, la más alta). */
+  const campos = (fantasma: boolean) => (
+    <div className="xf-campos flex flex-col gap-3.5">
+      {/* items-end: las etiquetas con «(opcional)» pueden ser más altas; así los campos quedan a la misma altura */}
+      {filas.map((fila) => <div key={fila.join()} className="flex items-end gap-3">{fila.map(campoCorto)}</div>)}
+      {porCompletar.includes('correo') && (
+        <CampoDato campo="correo" validacion={validacion('correo')} aviso={activo === 'correo' ? errores.correo : undefined} />
+      )}
+      {/* Alergias y mensaje: el panel los puede desactivar (no se muestran) o volver obligatorios */}
+      {conAlergias && (
+        <div className="flex items-end gap-3">
+          {campoEdad({ flex: '0 0 110px' })}
+          <CampoAlergias className="flex-1" obligatorio={inv.alergiasObligatorio} validacion={validacion('alergias')}
+            aviso={activo === 'alergias' ? errores.alergias : undefined} />
+        </div>
+      )}
+      {!inv.sinMensaje && (
+        <CampoMensaje obligatorio={inv.mensajeObligatorio} validacion={validacion('mensaje')}
+          aviso={activo === 'mensaje' ? errores.mensaje : undefined} largo={largoMensaje} onLargo={setLargoMensaje} />
+      )}
+          {canales.length > 0 && (
+            <fieldset className="xf-field xf-canales relative m-0 min-w-0 border-0 p-0">
+              <legend className="xf-label mb-1.5 p-0">¿Dónde te escribimos? <em>(código y confirmación)</em> *</legend>
+              <div className="flex flex-wrap gap-2.5">
+                {canales.map((c) => (
+                  <label key={c} className="xf-chip xf-canal">
+                    <input type="radio" name="canal_confirmacion" value={c} required defaultChecked={c === canalGuardado}
+                      aria-invalid={errores.canal_confirmacion ? true : undefined}
+                      aria-describedby={errores.canal_confirmacion ? 'canal_confirmacion-aviso' : undefined}
+                      onChange={() => {
+                        revisar('canal_confirmacion', c)
+                        recordarCanal(c)
+                      }}
+                      onFocus={() => setActivo('canal_confirmacion')} onBlur={() => setActivo(null)} />
+                    <span>{NOMBRE_CANAL[c]}<small>{destino(c)}</small></span>
+                  </label>
+                ))}
+              </div>
+              <Aviso campo="canal_confirmacion" texto={activo === 'canal_confirmacion' ? errores.canal_confirmacion : undefined} />
+            </fieldset>
+          )}
+          {menor || fantasma ? (
+            <div className="xf-tutor relative flex items-center gap-3">
+              {tutor && (
+                <>
+                  <input type="hidden" name="consentimiento" value="tutor" />
+                  <input type="hidden" name="tutor_parentesco" value={tutor.parentesco} />
+                  <input type="hidden" name="tutor_nombre" value={tutor.nombre} />
+                  <input type="hidden" name="tutor_dni" value={tutor.dni} />
+                </>
+              )}
+              <span className={`grid size-[22px] flex-none place-items-center rounded-md border-[1.5px] ${tutor ? 'border-[#C2577F] bg-[#C2577F]' : errores.consentimiento ? 'border-[#C9577A] bg-white shadow-[0_0_0_3px_rgba(201,87,122,.18)]' : 'border-[#C2577F] bg-white'}`}>
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke={tutor ? '#fff' : '#C2577F'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  {tutor ? <path d="M5 12.5l4.4 4.4L19 7.5" /> : <><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" /><path d="M12 8.5v4M12 15.8v.2" /></>}
+                </svg>
+              </span>
+              <p className="m-0 flex-1 font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F]">
+                {tutor ? (
+                  <>Autorizado por <b className="text-[#8E2A55]">{tutor.nombre}</b> ({tutor.parentesco.toLowerCase()}, DNI {tutor.dni}).</>
+                ) : (
+                  <>Eres menor de {EDAD_AUTORIZA} años: tu madre, padre o tutor debe autorizar el uso de tus datos (Ley N.° 29733).</>
+                )}{' '}
+                <a href="#privacidad" className="font-bold text-[#9E3561] underline" onClick={(e) => { e.preventDefault(); setVerPolitica(true) }}>Ver política</a> *
+              </p>
+              <button type="button" data-campo="consentimiento" onClick={() => setVerTutor(true)}
+                aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
+                onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)}
+                className={`h-9 flex-none cursor-pointer rounded-full border-[1.5px] px-4 font-cinzel text-[10.5px] font-bold tracking-[.1em] transition-colors ${tutor ? 'border-[#E2B3C4] bg-white/80 text-[#8E2A55] hover:border-[#C2577F]' : 'border-[#9E3561] bg-[#C2577F] text-white hover:bg-[#B4446F]'}`}>
+                {tutor ? 'Cambiar' : 'Autorizar'}
+              </button>
+              <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
+            </div>
+          ) : (
+            <label className="xf-ok">
+              <input type="checkbox" name="consentimiento" required aria-invalid={errores.consentimiento ? true : undefined} aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
+                onChange={(e) => revisar('consentimiento', e.currentTarget.checked ? 'on' : '')}
+                onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)} />
+              <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+              <em className="font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F] not-italic">
+                Autorizo el uso de mis datos para gestionar mi asistencia (Ley N.° 29733).{' '}
+                <a href="#privacidad" className="font-bold text-[#9E3561] underline"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setVerPolitica(true) }}>Ver política</a> *
+              </em>
+              <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
+            </label>
+          )}
+          <div className="relative mt-1 text-center">
+            <button ref={fantasma ? undefined : boton} type="submit" className="xf-btn" disabled={estado === 'enviando'}><Brillo />
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
+              {estado === 'enviando' ? 'Enviando…' : 'Enviar respuesta'}
+            </button>
+            {/* En el flujo (no superpuesto, para no pisar el filete del borde), con su renglón siempre reservado:
+                si apareciera recién con el aviso, la tarjeta crecería y la sección daría un salto. */}
+            <p role="status" aria-live="polite" className="m-0 mt-2 min-h-[1.25em] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">
+              {faltan && pendientes > 0
+                ? pendientes === 1 ? 'Te falta 1 dato: revisa el campo marcado.' : `Te faltan ${pendientes} datos: revisa los campos marcados.`
+                : errorEnvio}
+            </p>
+          </div>
+    </div>
+  )
+
   return (
     <form ref={formulario} aria-label="Confirmación de asistencia" onSubmit={enviar} noValidate
       className={`xf-form ${respondida ? 'xf-form-hecha' : ''} relative flex w-[620px] flex-none flex-col rounded-[8px] border-[1.5px] border-[#E7B7C7] px-[46px] pt-[30px] pb-[28px] shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]`}
-      // Al menos el alto del regalo + "Te esperamos" (simetría) y el del formulario abierto (no crece al abrirlo):
-      // el título queda arriba y el candado se centra en el resto.
-      style={{ minHeight: Math.max(FORM_HASTA - FORM_DESDE, FORM_ABIERTO_PC), marginTop: COLUMNA_TOP + FORM_DESDE, background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' }}>
+      // Abierto o respondido: al menos lo que medía cerrado (no se encoge ni salta). Cerrado manda su contenido (la
+      // copia invisible de los campos). En PC, si mide menos que la columna derecha, baja para quedar centrado con ella.
+      style={{ minHeight: cerrado ? undefined : reservado || undefined, marginTop: COLUMNA_TOP + FORM_DESDE + centrarFormPara(reservado || TRAMO_COLUMNA), background: 'linear-gradient(180deg, rgba(255,251,246,.96), rgba(255,244,240,.94))', animation: 'vRise 1s ease .2s both' } as CSSProperties}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
       {esquina('none', 'top-2.5 left-2.5')}
       {esquina('scaleX(-1)', 'top-2.5 right-2.5')}
@@ -788,7 +1072,7 @@ function Formulario() {
             <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="#C2577F" /></svg>
           )}
           <p className="xh-nombre m-0 font-cormorant text-[23px] leading-tight font-bold text-[#6B2440] italic">
-            {[inv.nombres, inv.apPaterno, apMaternoEnviado || inv.apMaterno].filter(Boolean).join(' ')}
+            {nombreCompleto}
           </p>
           <p className="xh-texto m-0 max-w-[440px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
             {respondida === 'si' ? (
@@ -818,8 +1102,8 @@ function Formulario() {
                 {verificada.datos.telefono && (
                   <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificada.datos.telefono)} />
                 )}
-                {detalle?.alergias && <Renglon etiqueta="Alergias" valor={detalle.alergias} />}
-                {detalle?.mensaje && <Renglon etiqueta="Mensaje" valor={`“${detalle.mensaje}”`} />}
+                {!inv.sinAlergias && detalle?.alergias && <Renglon etiqueta="Alergias" valor={detalle.alergias} />}
+                {!inv.sinMensaje && detalle?.mensaje && <Renglon etiqueta="Mensaje" valor={`“${detalle.mensaje}”`} />}
               </Ficha>
               <div className="mt-2">{editarDatos}</div>
             </div>
@@ -861,6 +1145,16 @@ function Formulario() {
               {estado === 'enviando' ? 'Enviando…' : 'No podré asistir'}
             </button>
           )}
+          {/* Ya respondió pero el anfitrión le pidió datos que no tiene: se completan en su propia página */}
+          {/* Solo a quien asistirá: a quien respondió que no, no se le piden datos */}
+          {/* Lo mismo que pide /datos (`datos_faltantes`), en ambos modos, menos lo que ya envió aquí */}
+          {respondida === 'si' && (inv.datosFaltantes ?? []).some((d) => !completadosAqui.includes(d)
+            && !(d === 'ap_paterno' && inv.sinApPaterno) && !(d === 'ap_materno' && inv.sinApMaterno)) && (
+            <a href={enlaceDatos(codigo)}
+              className="mt-1 font-cinzel text-[11px] font-bold tracking-[.14em] text-[#9E3561] underline underline-offset-4 hover:text-[#6B1838]">
+              Completar mis datos
+            </a>
+          )}
           {errorEnvio && (
             <p role="alert" className="m-0 mt-1 max-w-[420px] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">{errorEnvio}</p>
           )}
@@ -882,15 +1176,14 @@ function Formulario() {
       ) : (
         <>
           <div className="xf-stag flex flex-1 flex-col gap-4 pt-1">
-            {/* Para quién es: los datos que ya conocemos se muestran como dedicatoria, no como campos bloqueados */}
-            {(inv.nombres || inv.apPaterno) && (
-              <div className="text-center">
-                <p className="m-0 font-cinzel text-[10px] font-bold tracking-[.24em] text-[#B0874A] uppercase">Invitación para</p>
-                <p className="m-0 mt-0.5 font-cormorant text-[25px] leading-tight font-bold text-[#6B2440] italic">
-                  {[inv.nombres, inv.apPaterno, inv.apMaterno].filter(Boolean).join(' ')}
-                </p>
-              </div>
-            )}
+            {/* Para quién es: los datos que ya conocemos se muestran como dedicatoria, no como campos bloqueados
+                (sin nombre, `modo_formulario`: el genérico; su nombre lo escribe abajo) */}
+            <div className="text-center">
+              <p className="m-0 font-cinzel text-[10px] font-bold tracking-[.24em] text-[#B0874A] uppercase">Invitación para</p>
+              <p className="m-0 mt-0.5 font-cormorant text-[25px] leading-tight font-bold text-[#6B2440] italic">
+                {[inv.nombres, inv.apPaterno, inv.apMaterno].filter(Boolean).join(' ') || INVITADO_GENERICO}
+              </p>
+            </div>
             <fieldset className="m-0 border-0 p-0">
               <legend className="xf-label mx-auto mb-2 text-center">¿Nos acompañarás? *</legend>
               <div className="flex gap-3">
@@ -905,166 +1198,25 @@ function Formulario() {
               </div>
             </fieldset>
 
-            {lazo !== 'suelto' ? (
-              /* Candado: el resto del formulario se abre al elegir (como el libro del inicio) */
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 pb-4 text-center">
-                <button type="button" aria-label="Elige una opción para continuar" onClick={() => primeraOpcion.current?.focus()}
-                  className="cursor-pointer border-0 bg-transparent p-0">
-                  <img loading="lazy" decoding="async" src={lazo === 'soltando' ? img.candadoAbierto : img.candadoCerrado} alt="" aria-hidden="true"
-                    className="h-[104px] w-auto drop-shadow-[0_10px_12px_rgba(110,40,70,0.25)]"
-                    style={{ animation: lazo === 'soltando' ? 'cdAbre .65s ease both' : 'hFloat 4s ease-in-out infinite' }} />
-                </button>
-                <p className="m-0 max-w-[330px] font-cormorant text-[17px] leading-snug text-[#8A5A6E] italic"
-                  style={{ animation: lazo === 'soltando' ? 'fIn .3s ease reverse both' : undefined }}>
-                  Elige «¡Ahí estaré!» o «No podré asistir» para abrir tu formulario.
-                </p>
-              </div>
-            ) : (
-              <div className="xf-campos flex flex-col gap-3.5">
-                {(!bloqueado.nombres || !bloqueado.ap_paterno) && (
-                  <div className="flex gap-3">
-                    {!bloqueado.nombres && (
-                      <div className="xf-field flex-1">
-                        <label className="xf-label" htmlFor="nombres">Nombres *</label>
-                        <input className="xf-input" id="nombres" type="text" placeholder="Tus nombres" required maxLength={60} autoComplete="given-name" {...validacion('nombres')} />
-                        <Aviso campo="nombres" texto={activo === 'nombres' ? errores.nombres : undefined} />
-                      </div>
-                    )}
-                    {!bloqueado.ap_paterno && (
-                      <div className="xf-field flex-1">
-                        <label className="xf-label" htmlFor="ap_paterno">Ap. paterno *</label>
-                        <input className="xf-input" id="ap_paterno" type="text" placeholder="Paterno" required maxLength={40} autoComplete="family-name" {...validacion('ap_paterno')} />
-                        <Aviso campo="ap_paterno" texto={activo === 'ap_paterno' ? errores.ap_paterno : undefined} />
-                      </div>
-                    )}
-                  </div>
-                )}
-                {/* items-end: las etiquetas con «(opcional)» son más altas; así los campos quedan a la misma altura */}
-                <div className="flex items-end gap-3">
-                  <div className="xf-field" style={{ flex: '0 0 110px' }}>
-                    <label className="xf-label" htmlFor="edad">Edad *</label>
-                    <input className="xf-input" id="edad" type="text" inputMode="numeric" maxLength={3} placeholder="—" required {...validacion('edad')}
-                      onChange={(e) => {
-                        const v = e.currentTarget.value.replace(/\D/g, '')
-                        if (v !== e.currentTarget.value) e.currentTarget.value = v
-                        setEdadEscrita(v)
-                        if (errores.edad) revisar('edad', v)
-                        // Al cambiar de grupo de edad, el aviso de autorización pendiente ya no aplica.
-                        if (errores.consentimiento) setErrores(({ consentimiento: _, ...resto }) => resto)
-                      }}
-                      onBlur={(e) => {
-                        // Al salir del campo la edad se da por terminada sin esperar.
-                        setEdad(e.currentTarget.value)
-                        revisar('edad', e.currentTarget.value)
-                        setActivo(null)
-                      }} />
-                    <Aviso campo="edad" texto={activo === 'edad' ? errores.edad : undefined} />
-                  </div>
-                  {/* Siempre se pide; si la invitación ya lo trae, viene escrito y se puede corregir */}
-                  <div className="xf-field flex-1">
-                    <label className="xf-label" htmlFor="ap_materno">Apellido materno *</label>
-                    <input className="xf-input" id="ap_materno" type="text" placeholder="Tu apellido materno" required maxLength={40} autoComplete="additional-name"
-                      defaultValue={inv.apMaterno ?? ''} {...validacion('ap_materno')} />
-                    <Aviso campo="ap_materno" texto={activo === 'ap_materno' ? errores.ap_materno : undefined} />
-                  </div>
-                </div>
-                <div className="xf-field">
-                  <label className="xf-label" htmlFor="alergias">Alergias o restricciones <em>(opcional)</em></label>
-                  <input className="xf-input" id="alergias" type="text" placeholder="Ej.: mariscos, sin gluten" maxLength={120} {...validacion('alergias')} />
-                  <Aviso campo="alergias" texto={activo === 'alergias' ? errores.alergias : undefined} />
-                </div>
-                <div className="xf-field">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label className="xf-label" htmlFor="mensaje">Unas palabras para {QUINCEANERA.nombre} <em>(opcional)</em></label>
-                    <span aria-live="polite" className={`font-cormorant text-[13px] italic ${largoMensaje >= LARGO_MENSAJE ? 'font-bold text-[#A3305F]' : 'text-[#A9798C]'}`}>
-                      {largoMensaje}/{LARGO_MENSAJE}
-                    </span>
-                  </div>
-                  <textarea className="xf-input" id="mensaje" rows={2} placeholder="Escríbele un deseo para su gran noche…" maxLength={LARGO_MENSAJE} {...validacion('mensaje')}
-                    onInput={(e) => setLargoMensaje(e.currentTarget.value.length)} />
-                  <Aviso campo="mensaje" texto={activo === 'mensaje' ? errores.mensaje : undefined} />
-                </div>
-                {canales.length > 0 && (
-                  <fieldset className="xf-field xf-canales relative m-0 min-w-0 border-0 p-0">
-                    <legend className="xf-label mb-1.5 p-0">¿Dónde te escribimos? <em>(código y confirmación)</em> *</legend>
-                    <div className="flex flex-wrap gap-2.5">
-                      {canales.map((c) => (
-                        <label key={c} className="xf-chip xf-canal">
-                          <input type="radio" name="canal_confirmacion" value={c} required defaultChecked={c === canalGuardado}
-                            aria-invalid={errores.canal_confirmacion ? true : undefined}
-                            aria-describedby={errores.canal_confirmacion ? 'canal_confirmacion-aviso' : undefined}
-                            onChange={() => {
-                              revisar('canal_confirmacion', c)
-                              recordarCanal(c)
-                            }}
-                            onFocus={() => setActivo('canal_confirmacion')} onBlur={() => setActivo(null)} />
-                          <span>{NOMBRE_CANAL[c]}<small>{destino(c)}</small></span>
-                        </label>
-                      ))}
-                    </div>
-                    <Aviso campo="canal_confirmacion" texto={activo === 'canal_confirmacion' ? errores.canal_confirmacion : undefined} />
-                  </fieldset>
-                )}
-                {menor ? (
-                  <div className="xf-tutor relative flex items-center gap-3">
-                    {tutor && (
-                      <>
-                        <input type="hidden" name="consentimiento" value="tutor" />
-                        <input type="hidden" name="tutor_parentesco" value={tutor.parentesco} />
-                        <input type="hidden" name="tutor_nombre" value={tutor.nombre} />
-                        <input type="hidden" name="tutor_dni" value={tutor.dni} />
-                      </>
-                    )}
-                    <span className={`grid size-[22px] flex-none place-items-center rounded-md border-[1.5px] ${tutor ? 'border-[#C2577F] bg-[#C2577F]' : errores.consentimiento ? 'border-[#C9577A] bg-white shadow-[0_0_0_3px_rgba(201,87,122,.18)]' : 'border-[#C2577F] bg-white'}`}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke={tutor ? '#fff' : '#C2577F'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        {tutor ? <path d="M5 12.5l4.4 4.4L19 7.5" /> : <><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" /><path d="M12 8.5v4M12 15.8v.2" /></>}
-                      </svg>
-                    </span>
-                    <p className="m-0 flex-1 font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F]">
-                      {tutor ? (
-                        <>Autorizado por <b className="text-[#8E2A55]">{tutor.nombre}</b> ({tutor.parentesco.toLowerCase()}, DNI {tutor.dni}).</>
-                      ) : (
-                        <>Eres menor de {EDAD_AUTORIZA} años: tu madre, padre o tutor debe autorizar el uso de tus datos (Ley N.° 29733).</>
-                      )}{' '}
-                      <a href="#privacidad" className="font-bold text-[#9E3561] underline" onClick={(e) => { e.preventDefault(); setVerPolitica(true) }}>Ver política</a> *
-                    </p>
-                    <button type="button" data-campo="consentimiento" onClick={() => setVerTutor(true)}
-                      aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
-                      onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)}
-                      className={`h-9 flex-none cursor-pointer rounded-full border-[1.5px] px-4 font-cinzel text-[10.5px] font-bold tracking-[.1em] transition-colors ${tutor ? 'border-[#E2B3C4] bg-white/80 text-[#8E2A55] hover:border-[#C2577F]' : 'border-[#9E3561] bg-[#C2577F] text-white hover:bg-[#B4446F]'}`}>
-                      {tutor ? 'Cambiar' : 'Autorizar'}
-                    </button>
-                    <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
-                  </div>
-                ) : (
-                  <label className="xf-ok">
-                    <input type="checkbox" name="consentimiento" required aria-invalid={errores.consentimiento ? true : undefined} aria-describedby={errores.consentimiento ? 'consentimiento-aviso' : undefined}
-                      onChange={(e) => revisar('consentimiento', e.currentTarget.checked ? 'on' : '')}
-                      onFocus={() => setActivo('consentimiento')} onBlur={() => setActivo(null)} />
-                    <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-                    <em className="font-cormorant text-[15px] leading-[1.3] text-[#5E2A3F] not-italic">
-                      Autorizo el uso de mis datos para gestionar mi asistencia (Ley N.° 29733).{' '}
-                      <a href="#privacidad" className="font-bold text-[#9E3561] underline"
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setVerPolitica(true) }}>Ver política</a> *
-                    </em>
-                    <Aviso campo="consentimiento" texto={activo === 'consentimiento' ? errores.consentimiento : undefined} />
-                  </label>
-                )}
-                <div className="relative mt-1 text-center">
-                  <button ref={boton} type="submit" className="xf-btn" disabled={estado === 'enviando'}><Brillo />
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={CORAZON} fill="currentColor" /></svg>
-                    {estado === 'enviando' ? 'Enviando…' : 'Enviar respuesta'}
+            {cerrado ? (
+              /* Candado: el resto del formulario se abre al elegir (como el libro del inicio). Debajo, invisibles, sus
+                 campos abiertos: así el formulario cerrado ya mide lo mismo que abierto (vea `reservado`). */
+              <div className="relative flex flex-1 flex-col">
+                <div aria-hidden="true" inert className="xf-fantasma invisible">{campos(true)}</div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 pb-4 text-center">
+                  <button type="button" aria-label="Elige una opción para continuar" onClick={() => primeraOpcion.current?.focus()}
+                    className="cursor-pointer border-0 bg-transparent p-0">
+                    <img loading="lazy" decoding="async" src={lazo === 'soltando' ? img.candadoAbierto : img.candadoCerrado} alt="" aria-hidden="true"
+                      className="h-[104px] w-auto drop-shadow-[0_10px_12px_rgba(110,40,70,0.25)]"
+                      style={{ animation: lazo === 'soltando' ? 'cdAbre .65s ease both' : 'hFloat 4s ease-in-out infinite' }} />
                   </button>
-                  {/* En el flujo (no superpuesto, para no pisar el filete del borde), con su renglón siempre reservado:
-                      si apareciera recién con el aviso, la tarjeta crecería y la sección daría un salto. */}
-                  <p role="status" aria-live="polite" className="m-0 mt-2 min-h-[1.25em] font-cormorant text-[14px] leading-tight font-semibold text-[#A3305F] italic">
-                    {faltan && pendientes > 0
-                      ? pendientes === 1 ? 'Te falta 1 dato: revisa el campo marcado.' : `Te faltan ${pendientes} datos: revisa los campos marcados.`
-                      : errorEnvio}
+                  <p className="m-0 max-w-[330px] font-cormorant text-[17px] leading-snug text-[#8A5A6E] italic"
+                    style={{ animation: lazo === 'soltando' ? 'fIn .3s ease reverse both' : undefined }}>
+                    Elige «¡Ahí estaré!» o «No podré asistir» para abrir tu formulario.
                   </p>
                 </div>
               </div>
-            )}
+            ) : campos(false)}
             {verTutor && (
               <ModalTutor menor={nombreInvitado(inv) || 'quien recibe esta invitación'} inicial={tutor} onVerPolitica={() => setVerPolitica(true)}
                 onCancelar={() => setVerTutor(false)}
@@ -1079,7 +1231,7 @@ function Formulario() {
         </>
       )}
       {/* Modales de "no podré asistir" y de verificación: sirven tanto en el formulario como en la tarjeta de respuesta */}
-      {confirmarNo && <ModalNoAsistire onConfirmar={confirmarQueNo} onVolver={volverDelModal} yaConfirmo={respondida === 'si'} />}
+      {confirmarNo && <ModalNoAsistire onConfirmar={confirmarQueNo} onVolver={volverDelModal} yaConfirmo={respondida === 'si'} sinMensaje={inv.sinMensaje} />}
       {reverificar && (
         <ModalConfirmarEnvio canal={canalCodigo} onCanal={recordarCanal} modo="reverificar" respuesta={reverificar.datos}
           codigo={codigo} aviso={reverificar.aviso} contacto={reverificar.contacto}
@@ -1110,10 +1262,10 @@ function Formulario() {
 }
 
 /** Espera a leer el enlace antes de montar el formulario (los datos bloqueados son valores iniciales). */
-function FormularioListo() {
+function FormularioListo({ onReservado }: { onReservado?: (alto: number) => void }) {
   const estado = useEstadoInvitado()
   if (estado.estado === 'cargando') return <div className="xf-form w-[620px] flex-none" />
-  return <Formulario />
+  return <Formulario onReservado={onReservado} />
 }
 
 /** Marco de "Tu regalo": cubierto de rosas que salen volando para descubrir el QR de Yape. */
@@ -1214,7 +1366,7 @@ export function ConfirmarAsistencia() {
   // Las ventanas (verificación, política, ubicación…) van en archivos aparte: se bajan ahora, en un rato libre.
   useEffect(() => precargarModales(), [])
   const [ref, visto] = useVisto<HTMLElement>()
-  const { escala: escalaBase, movil, ancho, alto } = useEscala(ref)
+  const { escala: escalaBase, movil, ancho, alto, disponible } = useEscala(ref)
   // Lo que se monta al entrar en pantalla (formulario, regalo y, en pantallas anchas, el evento con su
   // carruaje) se decodifica por adelantado, apenas se monta la sección (vea predecodificar).
   useEffect(() => {
@@ -1224,16 +1376,22 @@ export function ConfirmarAsistencia() {
     ])
   }, [movil])
   const [refLienzo, altoLienzo] = useAltoLienzo(visto, movil)
+  // Alto que reserva el formulario (medido cerrado, según los campos de Ajustes): centra la columna en PC y escala el
+  // lienzo en el celular.
+  const [altoForm, setAltoForm] = useState(0)
+  const centrarColumna = centrarColumnaPara(altoForm || TRAMO_COLUMNA)
   // PC: el lienzo mide al menos ALTO y crece si el formulario abierto no cabe (con la pregunta del medio de
   // confirmación, la autorización de un menor o los avisos de error mide más que la columna de la derecha).
   // La escala considera ese alto real: así el formulario nunca queda cortado al pie de la sección.
   const altoPC = Math.max(ALTO, altoLienzo)
-  const escala = movil || altoPC === ALTO ? escalaBase : Math.min(1, (alto - MARGEN_SUP - 24) / altoPC, (ancho - 32) / ANCHO)
+  const escala = movil
+    ? Math.max(escalaBase * PISO_MOVIL, Math.min(escalaBase, disponible / altoMovil(altoForm || FORM_MOVIL_INICIAL)))
+    : altoPC === ALTO ? escalaBase : Math.min(1, (alto - MARGEN_SUP - 24) / altoPC, (ancho - 32) / ANCHO)
   const enPantalla = useEnPantalla(ref)
   useSonidos(visto, enPantalla, movil)
 
   const columna = (
-    <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP + CENTRAR_COLUMNA }}>
+    <div className="flex flex-col gap-1" style={{ marginTop: COLUMNA_TOP + centrarColumna }}>
       <Regalo movil={movil} />
       <Evento />
     </div>
@@ -1250,7 +1408,7 @@ export function ConfirmarAsistencia() {
             <div className="relative z-3 flex justify-center pb-[72px]" style={{ paddingTop: ARRIBA_MOVIL }}>
               <div style={{ width: ANCHO_MOVIL * escala, height: altoLienzo * escala }}>
                 <div ref={refLienzo} className="xf-movil flex origin-top-left flex-col items-center" style={{ gap: SEPARACION_MOVIL, width: ANCHO_MOVIL, transform: `scale(${escala})` }}>
-                  <FormularioListo />
+                  <FormularioListo onReservado={setAltoForm} />
                   <div style={{ width: ANCHO_MOVIL, height: 368 * ESCALA_REGALO_MOVIL }}>
                     <div className="origin-top-left" style={{ width: 540, transform: `scale(${ESCALA_REGALO_MOVIL})` }}>
                       <Regalo movil />
@@ -1263,7 +1421,7 @@ export function ConfirmarAsistencia() {
             <div className="absolute inset-x-0 bottom-0 z-3 flex items-center justify-center" style={{ top: MARGEN_SUP }}>
               <div style={{ width: ANCHO * escala, height: altoPC * escala }}>
                 <div ref={refLienzo} className="flex origin-top-left items-start gap-9" style={{ width: ANCHO, minHeight: ALTO, paddingBottom: PIE_LIENZO_PC, transform: `scale(${escala})` }}>
-                  <FormularioListo />
+                  <FormularioListo onReservado={setAltoForm} />
                   {columna}
                 </div>
               </div>

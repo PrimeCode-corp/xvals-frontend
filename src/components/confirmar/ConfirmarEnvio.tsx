@@ -88,9 +88,10 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
    * Para qué se verifica (cambia el texto): 'enviar' su respuesta del formulario o de "No podré asistir",
    * 'ver' para mostrar sus datos,
    * 'reconfirmar' para volver a confirmar su asistencia después de haber dicho que no, 'reverificar' para reenviar
-   * una respuesta cuyo permiso ya se usó o venció (401 con `pedir_otp`).
+   * una respuesta cuyo permiso ya se usó o venció (401 con `pedir_otp`), 'datos' para completar los datos que le
+   * faltan (/i/<token>/datos).
    */
-  modo?: 'enviar' | 'ver' | 'reconfirmar' | 'reverificar'
+  modo?: 'enviar' | 'ver' | 'reconfirmar' | 'reverificar' | 'datos'
   /** Medio ya elegido (en el formulario o antes): el código sale por ahí al abrir. Sin él, se pregunta. */
   canal?: Canal | null
   /** Avisa por dónde salió el código, para recordarlo la próxima vez. */
@@ -266,7 +267,7 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
         {paso === 'canal' && (
           <>
             <p className="mx-auto mt-3 mb-0 max-w-[400px] font-cormorant text-[17px] leading-snug font-semibold text-[#5E2A3F]">
-              {modo === 'ver' ? 'Para mostrarte tus datos' : modo === 'reconfirmar' ? 'Para confirmar tu asistencia' : modo === 'reverificar' ? 'Para enviar tu respuesta' : 'Para proteger tus datos'}, te enviaremos un <b className="text-[#8E2A55]">código de verificación</b>.
+              {modo === 'ver' ? 'Para mostrarte tus datos' : modo === 'reconfirmar' ? 'Para confirmar tu asistencia' : modo === 'reverificar' ? 'Para enviar tu respuesta' : modo === 'datos' ? 'Para completar tus datos' : 'Para proteger tus datos'}, te enviaremos un <b className="text-[#8E2A55]">código de verificación</b>.
               {canales.length > 1 ? ' ¿Dónde prefieres recibirlo?' : canales.length === 1 ? ' Lo recibirás en:' : ''}
             </p>
             {canales.length > 0 ? (

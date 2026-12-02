@@ -126,6 +126,8 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 .xf-campos>*:nth-child(5){animation-delay:.24s}
 .xf-campos>*:nth-child(6){animation-delay:.3s}
 .xf-campos>*:has(.xf-aviso){position:relative;z-index:6}
+/* Copia invisible de los campos bajo el candado (da el alto): sin animaciones */
+.xf-fantasma *{animation:none!important}
 /* El candado se abre y se desvanece hacia arriba */
 @keyframes cdAbre{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.12) rotate(-6deg)}100%{opacity:0;transform:translateY(-18px) scale(.85) rotate(4deg)}}
 
@@ -136,9 +138,9 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 /* Celular (vea ANCHO_MOVIL en ConfirmarAsistencia): formulario más angosto, así se escala más grande; y las
    letras más chicas (etiquetas, campos) un poco más grandes todavía. */
 .xf-movil .xf-form{width:460px;margin-top:0!important}
-/* Cerrado (candado) ya mide lo que el formulario abierto: FORM_ABIERTO_MOVIL en ConfirmarAsistencia.tsx */
-.xf-movil .xf-form:not(.xf-form-hecha){min-height:852px!important}
 .xf-movil .xf-label{font-size:12px}
+/* Celular: la etiqueta de alergias comparte fila con la edad; corta, para que no ocupe dos renglones */
+.xf-movil .xf-solo-pc{display:none}
 .xf-movil .xf-input{height:46px;font-size:19px}
 .xf-movil textarea.xf-input{min-height:78px}
 .xf-movil .xf-att-grande span{height:58px;font-size:21px}

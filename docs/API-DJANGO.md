@@ -36,6 +36,7 @@ código de invitación `tuiacE6HW_A2`, código OTP `123456`.
 | `GET` | `/api/invitacion/<codigo>/` | Abrir la invitación: nombres, contactos enmascarados y si ya respondió. | No |
 | `POST` | `/api/invitacion/<codigo>/otp/` | Enviar un código de verificación (OTP) por WhatsApp o correo. | No |
 | `POST` | `/api/invitacion/<codigo>/otp/verificar/` | Validar el OTP: entrega el token y los datos completos. | No |
+| `POST` | `/api/invitacion/<codigo>/datos/` | Completar los datos obligatorios que le faltan (ver 5.5). | **Sí** (mismo token; no lo consume) |
 | `POST` | `/api/respuestas/` | Registrar la respuesta (asiste / no asiste). | **Sí** (`Authorization: Bearer <token>`) |
 
 Todo lo demás es estático en el frontend y **no** necesita backend: datos de la quinceañera y del evento
@@ -190,6 +191,56 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
   vacíos, el formulario los pide (y llegan en el `POST`, ver 5.1).
 - `invitado.ap_materno` puede ser `null`: el invitado lo escribe en el formulario. Si ya respondió y lo escribió,
   devuélvelo aquí para mostrar su nombre completo.
+- `campos` (opcional): `{"ap_paterno": true|false, "ap_materno": true|false}`, lo que el anfitrión activó en el
+  panel. Con `false`, ese apellido viene en `null` en `invitado`, el formulario **no lo pide ni lo envía** y Django
+  tampoco lo exige ni lo guarda. Si `campos` (o la clave) no viene (backend anterior), se pide como siempre.
+  El nombre que se muestra (saludo, dedicatoria, "Asistencia confirmada") omite los apellidos en `null`.
+- `datos_faltantes` (opcional): lista con `"nombres"`, `"dni"`, `"ap_paterno"`, `"ap_materno"`, `"correo"` y/o `"telefono"`, los datos que el
+  anfitrión volvió obligatorios después de registrar al invitado y que aún no tiene. `[]` o ausente: no falta nada.
+  También viene en la respuesta de `otp/verificar/`. La página `/i/<codigo>/datos` los completa sin responder (ver
+  5.5), en ambos modos. El formulario de confirmación solo los pide en **registro externo** (ver `modo_formulario`).
+  **A quien respondió que no asistirá no se le exige nada:** mientras su respuesta vigente es `"no"`, viene `[]`
+  (también tras el OTP) y `/datos/` no le pide nada: 200 sin 400 (sin datos, `completados: []` y `datos_faltantes: []`; si envía datos válidos de campos
+  vacíos los guarda y salen en `completados`; uno inválido o de un campo ya lleno se ignora). Si luego confirma `"si"` con
+  formulario, en registro externo Django vuelve a exigir los faltantes (400 con `errores.<campo>`).
+- `datos_faltantes_si_asiste` (lista, siempre presente, nunca `null`): los obligatorios vacíos reales, aunque la
+  respuesta vigente sea `"no"`; para quien no respondió "no" es igual a `datos_faltantes`. También viene tras el OTP y
+  en `/datos/` (no en `/api/respuestas/`, que responde `{success, otp_vigente, confirmacion}`). En registro externo
+  es exactamente lo que exige el `"si"`, y el formulario del "sí" (también el de "no" → "¡Sí podré asistir!") pide
+  estos campos; en registro interno no se usa en el formulario (no pide datos de registro). La página
+  `/datos` sigue usando `datos_faltantes`. Si no viene (backend anterior), el formulario usa `datos_faltantes` y, como
+  respaldo, agrega los campos que lleguen en un 400 con `errores.<campo>`.
+- `campos.alergias` / `campos.mensaje` y `campos_obligatorios: {"alergias", "mensaje"}` (configurables en el panel;
+  por defecto activos y opcionales; si no vienen, igual). Un campo inactivo no se muestra ni se envía (tampoco el
+  mensaje del "no podré asistir") y no sale en la tarjeta de "Asistencia confirmada"; tras el OTP,
+  `respuesta.alergias|mensaje` vienen en `null` si está inactivo (`datos_completos` no repite `campos`). Uno activo y
+  obligatorio se marca con `*` y se valida en el cliente; en el `"si"` con formulario Django responde 400 sin consumir
+  el permiso, **un error a la vez** (primero alergias): `{"error": "Revisa los datos del formulario.", "errores":
+  {"alergias": ["Indica tus alergias o restricciones alimentarias (si no tienes, escribe «Ninguna»)."]}}` o
+  `{"errores": {"mensaje": ["Escribe unas palabras para la quinceañera."]}}`. El "si" que reutiliza la confirmación
+  anterior y el "no" no los exigen. Con alguno inactivo, el formulario cerrado reserva menos alto (lo que miden esos
+  campos, medido en el propio formulario) para no saltar ni dejar hueco al abrirse.
+- `modo_formulario` (opcional, `false` si no viene): el modo de registro del evento.
+  - **Registro interno** (`false`): el anfitrión registra los datos en el panel y el invitado solo confirma. El
+    formulario del "sí" **no pide ningún dato de registro** (nombres, apellidos, DNI, correo, celular; tampoco el
+    apellido materno que antes se pedía si faltaba), aunque vengan en `datos_faltantes` / `datos_faltantes_si_asiste`,
+    y Django no los exige en `/api/respuestas/`. Se mantienen la edad, el consentimiento (y el tutor si es menor),
+    alergias y mensaje según `campos`, y el medio de confirmación. Lo que falte se completa en `/i/<codigo>/datos`
+    (el enlace "Completar mis datos" aparece en "Asistencia confirmada" si `datos_faltantes` no está vacío).
+  - **Registro externo** (`true`): el anfitrión registró al invitado solo con su correo o celular.
+    `invitado.nombres` (y los apellidos) pueden venir en `null`, y el formulario pide **solo** lo que está en
+    `datos_faltantes_si_asiste`, nombres y apellidos incluidos. El apellido materno, si está activo en Ajustes, se pide siempre: obligatorio si viene en la lista y, si no, opcional (Django lo acepta). En el `"si"`
+    con formulario Django exige todos (400 con `errores.<campo>`). Sin nombre, la invitación usa un genérico
+    ("Con cariño para ti", "Querido(a) invitado(a)") hasta que lo escribe.
+- `bloqueada` / `motivo_bloqueo` (`"datos_incompletos"` o `null`; opcionales: si no vienen, no está bloqueada):
+  invitado con el aviso "Faltan datos" en el panel. No todo invitado con `datos_faltantes` está bloqueado: el
+  frontend se guía solo por `bloqueada`. Con `true`, la invitación y `/confirmar` muestran en su lugar el aviso
+  **"Tu invitación aún no está lista"** / "Estamos terminando de preparar tus datos. Vuelve a intentarlo más tarde o
+  escríbenos." con el botón de soporte (sin enlace a `/datos`: lo envía el anfitrión con "Pedir datos faltantes"), sin
+  cargar la escena ni la música. `/i/<codigo>/datos` sí abre: el OTP y `POST …/datos/` funcionan bloqueada, y ambas
+  respuestas traen `bloqueada`; con `false` la invitación vuelve a abrir. `POST /api/respuestas/` de un invitado
+  bloqueado responde **409** `{"motivo": "datos_incompletos", "error", "datos_faltantes"}` sin consumir el permiso: el
+  frontend pasa al mismo aviso.
 - `contacto.whatsapp` / `contacto.correo` van **enmascarados** (ver 1.3) y son `null` si la invitación no tiene
   ese dato. El frontend solo ofrece los canales que no sean `null` (si hay uno solo, lo preselecciona); si ambos son
   `null`, pide escribir a soporte.
@@ -385,6 +436,23 @@ vigente ya es `"si"`.
 
 El enlace **no vence al responder**: sigue funcionando hasta `vence` (o hasta que se anule) para que el invitado
 pueda volver a ver su confirmación.
+
+### 5.5 Completar datos faltantes: `POST /api/invitacion/<codigo>/datos/`
+
+El panel ("Pedir datos faltantes") envía el enlace `https://www.xvals.net/i/<codigo>/datos`. El frontend muestra
+una página propia: verifica con el OTP como siempre y luego pide **solo** lo que está en `datos_faltantes`.
+
+- Cabecera `Authorization: Bearer <token del OTP>`. El permiso **no se consume**: después sirve igual para
+  `/api/respuestas/`. No cambia la respuesta del invitado (sirve para quien ya confirmó, sin 409).
+- Cuerpo: `{"nombres"?, "dni"?, "ap_paterno"?, "ap_materno"?, "correo"?, "telefono"?}`. Solo se usan los que faltan; nunca sobrescribe lo que
+  registró el anfitrión. El frontend envía el celular con sus 9 dígitos, sin `+51`.
+- **400** si falta alguno o no es válido: `{"error": "...", "errores": {"dni": ["Ingresa tu DNI."]}}`.
+- **200**: `{"completados": ["dni"], "datos": {...}, "respuesta": {...}, "datos_faltantes": []}`.
+- **401** con `pedir_otp` como en `/api/respuestas/`: el frontend pide otro código y reenvía lo escrito.
+
+En `POST /api/respuestas/`, un `"si"` con formulario (con `edad`) **exige** el `dni`, `correo` y `telefono` que estén
+en `datos_faltantes` (400 con `errores.<campo>`, sin consumir el permiso; el frontend lo marca en su campo). El
+`"no"` y el `"si"` rápido los aceptan sin exigirlos.
 
 ---
 
