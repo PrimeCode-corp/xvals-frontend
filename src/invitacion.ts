@@ -35,8 +35,8 @@ export type DatosInvitado = {
    * no está lista"; solo /datos funciona. Se actualiza al completar ahí o si /respuestas/ responde 409 `datos_incompletos`.
    */
   bloqueada?: boolean
-  /** Registrado solo con su correo o celular: el formulario pide únicamente lo de `datosFaltantes` (nombre incluido). */
-  modoFormulario?: boolean
+  /** Opcionales vacíos (`datos_opcionales`): el formulario del "sí" los ofrece como opcionales. */
+  datosOpcionales?: DatoFaltante[]
   /** Datos obligatorios que aún le faltan (los completa en el formulario o en /i/<token>/datos). */
   datosFaltantes?: DatoFaltante[]
   /**
@@ -91,7 +91,7 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
   const codigo = leerCodigo()
   if (!codigo) return { estado: 'sin-datos', motivo: 'sin-codigo' }
   try {
-    const { invitado: i, contacto, respuesta, datos_registrados, canal_preferido, campos, campos_obligatorios, datos_faltantes, datos_faltantes_si_asiste, modo_formulario, bloqueada } = await obtenerInvitacion(codigo)
+    const { invitado: i, contacto, respuesta, datos_registrados, canal_preferido, campos, campos_obligatorios, datos_faltantes, datos_faltantes_si_asiste, datos_opcionales, bloqueada } = await obtenerInvitacion(codigo)
     return {
       estado: 'listo',
       codigo,
@@ -105,7 +105,6 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
         canalPreferido: canal_preferido === 'whatsapp' || canal_preferido === 'correo' ? canal_preferido : undefined,
         sinApMaterno: campos?.ap_materno === false || undefined,
         sinApPaterno: campos?.ap_paterno === false || undefined,
-        modoFormulario: modo_formulario === true || undefined,
         bloqueada: bloqueada === true || undefined,
         sinAlergias: campos?.alergias === false || undefined,
         sinMensaje: campos?.mensaje === false || undefined,
@@ -113,6 +112,7 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
         mensajeObligatorio: (campos?.mensaje !== false && campos_obligatorios?.mensaje === true) || undefined,
         datosFaltantes: datosFaltantes(datos_faltantes),
         datosFaltantesSiAsiste: datosFaltantes(Array.isArray(datos_faltantes_si_asiste) ? datos_faltantes_si_asiste : datos_faltantes),
+        datosOpcionales: datosFaltantes(datos_opcionales),
       },
     }
   } catch (e) {
@@ -125,5 +125,5 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
 /** Nombre corto para saludar ("Jhosep Marcelo Gómez"), si se conoce. */
 export const nombreInvitado = (d: DatosInvitado) => [d.nombres, d.apPaterno].filter(Boolean).join(' ')
 
-/** Cómo se le nombra cuando aún no sabemos su nombre (`modo_formulario`): como en los mensajes del backend. */
+/** Cómo se le nombra cuando aún no sabemos su nombre (registrado sin él): como en los mensajes del backend. */
 export const INVITADO_GENERICO = 'Querido(a) invitado(a)'

@@ -189,25 +189,32 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
 - Aquí solo va `asistencia` y la fecha: la edad, las alergias y el mensaje llegan **después del OTP** (ver 4).
 - `invitado`: el frontend los muestra como dedicatoria ("Invitación para …"). Si `nombres` o `ap_paterno` vienen
   vacíos, el formulario los pide (y llegan en el `POST`, ver 5.1).
-- `invitado.ap_materno` puede ser `null`: el invitado lo escribe en el formulario. Si ya respondió y lo escribió,
-  devuélvelo aquí para mostrar su nombre completo.
+- `invitado.nombres`, `ap_paterno` y `ap_materno` pueden ser `null` (el anfitrión suele registrar solo el correo o el
+  celular): el invitado los escribe en el formulario. Si ya respondió y los escribió, devuélvelos aquí para mostrar su
+  nombre completo.
 - `campos` (opcional): `{"ap_paterno": true|false, "ap_materno": true|false}`, lo que el anfitrión activó en el
   panel. Con `false`, ese apellido viene en `null` en `invitado`, el formulario **no lo pide ni lo envía** y Django
   tampoco lo exige ni lo guarda. Si `campos` (o la clave) no viene (backend anterior), se pide como siempre.
   El nombre que se muestra (saludo, dedicatoria, "Asistencia confirmada") omite los apellidos en `null`.
-- `datos_faltantes` (opcional): lista con `"nombres"`, `"dni"`, `"ap_paterno"`, `"ap_materno"`, `"correo"` y/o `"telefono"`, los datos que el
-  anfitrión volvió obligatorios después de registrar al invitado y que aún no tiene. `[]` o ausente: no falta nada.
+- **Correo y celular: no se piden al invitado.** Son datos de contacto que registra el anfitrión en el panel. El
+  formulario público (confirmación y `/datos`) no los muestra ni los envía, vengan como vengan en la configuración:
+  el frontend descarta `"correo"` y `"telefono"` de `datos_faltantes`, `datos_faltantes_si_asiste` y
+  `datos_opcionales`, y no depende de que esas claves existan. Django no debe exigirlos en los endpoints públicos (los
+  ignora si llegan) ni bloquear una invitación por ellos: el invitado no tendría cómo completarlos.
+- `datos_faltantes` (opcional): lista con `"nombres"`, `"dni"`, `"ap_paterno"` y/o `"ap_materno"`, los datos
+  obligatorios que el invitado aún no tiene ("Obligatorio" en Ajustes; nombres y apellido paterno, siempre). "Obligatorio"
+  rige solo este formulario público, no el registro en el panel. `[]` o ausente: no falta nada.
   También viene en la respuesta de `otp/verificar/`. La página `/i/<codigo>/datos` los completa sin responder (ver
-  5.5), en ambos modos. El formulario de confirmación solo los pide en **registro externo** (ver `modo_formulario`).
+  5.5). El formulario de confirmación pide los de `datos_faltantes_si_asiste` (abajo).
   **A quien respondió que no asistirá no se le exige nada:** mientras su respuesta vigente es `"no"`, viene `[]`
   (también tras el OTP) y `/datos/` no le pide nada: 200 sin 400 (sin datos, `completados: []` y `datos_faltantes: []`; si envía datos válidos de campos
   vacíos los guarda y salen en `completados`; uno inválido o de un campo ya lleno se ignora). Si luego confirma `"si"` con
-  formulario, en registro externo Django vuelve a exigir los faltantes (400 con `errores.<campo>`).
+  formulario, Django vuelve a exigir los faltantes (400 con `errores.<campo>`).
 - `datos_faltantes_si_asiste` (lista, siempre presente, nunca `null`): los obligatorios vacíos reales, aunque la
   respuesta vigente sea `"no"`; para quien no respondió "no" es igual a `datos_faltantes`. También viene tras el OTP y
-  en `/datos/` (no en `/api/respuestas/`, que responde `{success, otp_vigente, confirmacion}`). En registro externo
-  es exactamente lo que exige el `"si"`, y el formulario del "sí" (también el de "no" → "¡Sí podré asistir!") pide
-  estos campos; en registro interno no se usa en el formulario (no pide datos de registro). La página
+  en `/datos/` (no en `/api/respuestas/`, que responde `{success, otp_vigente, confirmacion}`). Es exactamente
+  lo que exige el `"si"` con formulario (400 en la clave, sin consumir el permiso), y el formulario del "sí" (también
+  el de "no" → "¡Sí podré asistir!") pide estos campos como obligatorios. La página
   `/datos` sigue usando `datos_faltantes`. Si no viene (backend anterior), el formulario usa `datos_faltantes` y, como
   respaldo, agrega los campos que lleguen en un 400 con `errores.<campo>`.
 - `campos.alergias` / `campos.mensaje` y `campos_obligatorios: {"alergias", "mensaje"}` (configurables en el panel;
@@ -218,20 +225,17 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
   el permiso, **un error a la vez** (primero alergias): `{"error": "Revisa los datos del formulario.", "errores":
   {"alergias": ["Indica tus alergias o restricciones alimentarias (si no tienes, escribe «Ninguna»)."]}}` o
   `{"errores": {"mensaje": ["Escribe unas palabras para la quinceañera."]}}`. El "si" que reutiliza la confirmación
-  anterior y el "no" no los exigen. Con alguno inactivo, el formulario cerrado reserva menos alto (lo que miden esos
-  campos, medido en el propio formulario) para no saltar ni dejar hueco al abrirse.
-- `modo_formulario` (opcional, `false` si no viene): el modo de registro del evento.
-  - **Registro interno** (`false`): el anfitrión registra los datos en el panel y el invitado solo confirma. El
-    formulario del "sí" **no pide ningún dato de registro** (nombres, apellidos, DNI, correo, celular; tampoco el
-    apellido materno que antes se pedía si faltaba), aunque vengan en `datos_faltantes` / `datos_faltantes_si_asiste`,
-    y Django no los exige en `/api/respuestas/`. Se mantienen la edad, el consentimiento (y el tutor si es menor),
-    alergias y mensaje según `campos`, y el medio de confirmación. Lo que falte se completa en `/i/<codigo>/datos`
-    (el enlace "Completar mis datos" aparece en "Asistencia confirmada" si `datos_faltantes` no está vacío).
-  - **Registro externo** (`true`): el anfitrión registró al invitado solo con su correo o celular.
-    `invitado.nombres` (y los apellidos) pueden venir en `null`, y el formulario pide **solo** lo que está en
-    `datos_faltantes_si_asiste`, nombres y apellidos incluidos. El apellido materno, si está activo en Ajustes, se pide siempre: obligatorio si viene en la lista y, si no, opcional (Django lo acepta). En el `"si"`
-    con formulario Django exige todos (400 con `errores.<campo>`). Sin nombre, la invitación usa un genérico
-    ("Con cariño para ti", "Querido(a) invitado(a)") hasta que lo escribe.
+  anterior y el "no" no los exigen. El formulario cerrado mide lo mismo que abierto con cualquier combinación de campos (lleva
+  una copia invisible de sus campos abiertos), así no salta ni deja hueco al abrirse.
+- `datos_opcionales` (lista; opcional, `[]` si no viene; también en `datos_completos`): campos activos en Ajustes,
+  no obligatorios y vacíos, de `"ap_materno"`, `"dni"`. El formulario del "sí" los muestra
+  con «(opcional)» y los envía solo si se llenan; Django los acepta sin exigirlos (uno escrito e inválido: 400 en su
+  clave). **No hay modos de registro**: el formulario pide lo que está vacío, `datos_faltantes_si_asiste` como
+  obligatorio y `datos_opcionales` como opcional (nombres y apellido paterno, si faltan, siempre obligatorios). Sin
+  nombre, la invitación usa un genérico ("Con cariño para ti", "Querido(a) invitado(a)") hasta que lo escribe.
+  `modo_formulario` puede seguir llegando (siempre `true`, por compatibilidad), pero el frontend ya no lo lee.
+  La página `/datos` exige los obligatorios (`datos_faltantes`) y, en el mismo formulario, acepta los opcionales
+  (ver 5.5).
 - `bloqueada` / `motivo_bloqueo` (`"datos_incompletos"` o `null`; opcionales: si no vienen, no está bloqueada):
   invitado con el aviso "Faltan datos" en el panel. No todo invitado con `datos_faltantes` está bloqueado: el
   frontend se guía solo por `bloqueada`. Con `true`, la invitación y `/confirmar` muestran en su lugar el aviso
@@ -400,8 +404,8 @@ No asistirá (también pasa por el OTP):
 | `asistencia` | `"si"` o `"no"`. |
 | *Si `asistencia = "si"`:* | |
 | `edad` | Obligatoria, entero 1–120. |
-| `ap_materno` | Obligatorio si la invitación no lo tiene. Solo letras (con tildes, ñ, espacios, `'`, `-`), mínimo 2 letras, máx. 40. |
-| `nombres` / `ap_paterno` | Solo si la invitación no los tiene: mismas reglas (máx. 60 / 40). Si la invitación ya los tiene, ignóralos. |
+| `nombres` / `ap_paterno` | Obligatorios si la invitación no los tiene (y el apellido está activo). Solo letras (con tildes, ñ, espacios, `'`, `-`), mínimo 2 letras, máx. 60 / 40. Si la invitación ya los tiene, ignóralos. |
+| `ap_materno`, `dni` | Solo si la invitación no los tiene: obligatorios si están en `datos_faltantes_si_asiste`; si están en `datos_opcionales`, se aceptan sin exigirlos (escrito e inválido: 400 en su clave). `ap_materno` como los apellidos (máx. 40); `dni` 8 dígitos. `correo` y `telefono` no se envían (Django los ignora si llegan). |
 | `alergias` | Opcional, máx. 120. |
 | `mensaje` | Opcional, máx. 150. |
 | `canal_confirmacion` | Opcional: `"whatsapp"` o `"correo"`, y el invitado debe tener ese dato (si no: **400**). Sin él, la confirmación sale por el canal del permiso. Queda como medio preferido del invitado para toda comunicación posterior (reenvíos, avisos de cambios). |
@@ -440,19 +444,22 @@ pueda volver a ver su confirmación.
 ### 5.5 Completar datos faltantes: `POST /api/invitacion/<codigo>/datos/`
 
 El panel ("Pedir datos faltantes") envía el enlace `https://www.xvals.net/i/<codigo>/datos`. El frontend muestra
-una página propia: verifica con el OTP como siempre y luego pide **solo** lo que está en `datos_faltantes`.
+una página propia: verifica con el OTP como siempre y luego pide lo que está en `datos_faltantes` como obligatorio
+y, en el mismo formulario, lo de `datos_opcionales` marcado «(opcional)» (se envía solo si se llena). Sin
+obligatorios pendientes no muestra formulario ("Tus datos están completos"), aunque queden opcionales vacíos.
 
 - Cabecera `Authorization: Bearer <token del OTP>`. El permiso **no se consume**: después sirve igual para
   `/api/respuestas/`. No cambia la respuesta del invitado (sirve para quien ya confirmó, sin 409).
-- Cuerpo: `{"nombres"?, "dni"?, "ap_paterno"?, "ap_materno"?, "correo"?, "telefono"?}`. Solo se usan los que faltan; nunca sobrescribe lo que
-  registró el anfitrión. El frontend envía el celular con sus 9 dígitos, sin `+51`.
-- **400** si falta alguno o no es válido: `{"error": "...", "errores": {"dni": ["Ingresa tu DNI."]}}`.
-- **200**: `{"completados": ["dni"], "datos": {...}, "respuesta": {...}, "datos_faltantes": []}`.
+- Cuerpo: `{"nombres"?, "dni"?, "ap_paterno"?, "ap_materno"?}`. Solo se usan los que están vacíos; nunca sobrescribe lo que
+  registró el anfitrión. El frontend no envía `correo` ni `telefono` (Django los ignora si llegan).
+- **400** si falta algún obligatorio o un dato (obligatorio u opcional) no es válido: `{"error": "...", "errores": {"dni": ["Ingresa tu DNI."]}}`.
+  Un opcional que no llega no es error.
+- **200**: `{"completados": ["dni"], "datos": {...}, "respuesta": {...}, "datos_faltantes": [], "datos_faltantes_si_asiste": [], "datos_opcionales": []}`.
 - **401** con `pedir_otp` como en `/api/respuestas/`: el frontend pide otro código y reenvía lo escrito.
 
-En `POST /api/respuestas/`, un `"si"` con formulario (con `edad`) **exige** el `dni`, `correo` y `telefono` que estén
-en `datos_faltantes` (400 con `errores.<campo>`, sin consumir el permiso; el frontend lo marca en su campo). El
-`"no"` y el `"si"` rápido los aceptan sin exigirlos.
+En `POST /api/respuestas/`, un `"si"` con formulario (con `edad`) **exige** los datos que estén en
+`datos_faltantes_si_asiste` (400 con `errores.<campo>`, sin consumir el permiso; el frontend lo marca en su campo) y
+acepta sin exigir los de `datos_opcionales`. El `"no"` y el `"si"` rápido los aceptan sin exigirlos.
 
 ---
 

@@ -23,10 +23,15 @@ export type Canal = 'whatsapp' | 'correo'
 /**
  * Datos obligatorios que el anfitrión pidió después de registrar al invitado y que aún le faltan (`datos_faltantes`).
  * El invitado los completa en el formulario de confirmación o en /i/<token>/datos.
+ *
+ * El correo y el celular no están: son datos de contacto que registra el anfitrión en el panel. Al invitado no se le
+ * piden ni se envían, aunque Django los liste como faltantes u opcionales (`datosFaltantes` los descarta).
  */
-export type DatoFaltante = 'nombres' | 'dni' | 'ap_paterno' | 'ap_materno' | 'correo' | 'telefono'
-export const DATOS_FALTANTES: readonly DatoFaltante[] = ['nombres', 'dni', 'ap_paterno', 'ap_materno', 'correo', 'telefono']
-/** Solo los valores conocidos (un backend más nuevo podría mandar otros). Ausente (backend anterior) = ninguno. */
+export type DatoFaltante = 'nombres' | 'dni' | 'ap_paterno' | 'ap_materno'
+export const DATOS_FALTANTES: readonly DatoFaltante[] = ['nombres', 'dni', 'ap_paterno', 'ap_materno']
+/** Datos de contacto: nunca van en lo que envía el invitado (ni en /respuestas/ ni en /datos/). */
+export const DATOS_CONTACTO: readonly string[] = ['correo', 'telefono']
+/** Solo los valores conocidos (un backend podría mandar otros, o el correo y el celular). Ausente (backend anterior) = ninguno. */
 export const datosFaltantes = (lista: unknown): DatoFaltante[] =>
   Array.isArray(lista) ? DATOS_FALTANTES.filter((d) => lista.includes(d)) : []
 
@@ -34,7 +39,7 @@ export const datosFaltantes = (lista: unknown): DatoFaltante[] =>
 export type InvitacionApi = {
   codigo: string
   invitado: {
-    /** null solo con `modo_formulario` (el anfitrión lo registró con su correo o celular y él escribe su nombre). */
+    /** null si el anfitrión no lo registró (p. ej. solo con su celular): lo escribe en el formulario. */
     nombres: string | null
     /** null si falta o si el panel lo desactivó (`campos.ap_paterno: false`). */
     ap_paterno: string | null
@@ -70,7 +75,10 @@ export type InvitacionApi = {
    * vacíos). El "si" que reutiliza la confirmación anterior y el "no" no los exigen. Ausente = no obligatorios.
    */
   campos_obligatorios?: { alergias?: boolean; mensaje?: boolean }
-  /** Datos obligatorios que le faltan (vea DatoFaltante). [] o ausente: no falta nada. [] si respondió "no". */
+  /**
+   * Datos obligatorios que le faltan (vea DatoFaltante). [] o ausente: no falta nada. [] si respondió "no". Estas
+   * listas llegan sin revisar (podrían traer `correo` o `telefono`): léalas siempre con `datosFaltantes()`.
+   */
   datos_faltantes?: DatoFaltante[]
   /**
    * Lo que se le exigiría al confirmar "si": igual que `datos_faltantes`, salvo para quien respondió "no" (ahí
@@ -78,10 +86,11 @@ export type InvitacionApi = {
    */
   datos_faltantes_si_asiste?: DatoFaltante[]
   /**
-   * El anfitrión lo registró solo con su correo o celular: el formulario pide únicamente lo que está en
-   * `datos_faltantes` (nombres y apellidos incluidos; el materno activo se pide siempre, opcional si no está ahí). Ausente = false.
+   * Datos activos en Ajustes, no obligatorios y vacíos (de ap_materno, dni): el formulario del "sí"
+   * los ofrece como opcionales y los envía solo si se llenan. Ausente = []. (`modo_formulario` ya no se lee: no hay
+   * modos; el formulario pide lo vacío: `datos_faltantes_si_asiste` obligatorio, esta lista opcional.)
    */
-  modo_formulario?: boolean
+  datos_opcionales?: DatoFaltante[]
   /**
    * Invitación bloqueada por datos incompletos (aviso "Faltan datos" en el panel): no se abre la invitación ni la
    * confirmación, solo /i/<token>/datos. Ausente = no bloqueada. `/api/respuestas/` responde 409 `datos_incompletos`.
@@ -115,6 +124,8 @@ export type VerificacionApi = {
   respuesta: DetalleRespuesta | null
   /** Lo que aún le falta completar (como en el GET de la invitación). Ausente = nada. */
   datos_faltantes?: DatoFaltante[]
+  /** Opcionales vacíos (como en el GET). Ausente = []. */
+  datos_opcionales?: DatoFaltante[]
   /**
    * Invitación bloqueada por datos incompletos (aviso "Faltan datos" en el panel): no se abre la invitación ni la
    * confirmación, solo /i/<token>/datos. Ausente = no bloqueada. `/api/respuestas/` responde 409 `datos_incompletos`.
@@ -128,7 +139,7 @@ export type VerificacionApi = {
   datos_faltantes_si_asiste?: DatoFaltante[]
 }
 
-/** Lo que se envía a `POST /api/invitacion/<codigo>/datos/`: solo los datos que le faltan. */
+/** Lo que se envía a `POST /api/invitacion/<codigo>/datos/`: los obligatorios que le faltan y los opcionales que llenó. */
 export type DatosCompletados = Partial<Record<DatoFaltante, string>>
 /** 200 de `…/datos/`: qué se guardó, los datos completos actualizados y lo que aún falta (normalmente []). */
 export type CompletarDatosApi = {
@@ -142,6 +153,8 @@ export type CompletarDatosApi = {
   datos: VerificacionApi['datos']
   respuesta: DetalleRespuesta | null
   datos_faltantes: DatoFaltante[]
+  /** Opcionales que siguen vacíos (como en el GET). Ausente = []. */
+  datos_opcionales?: DatoFaltante[]
   /**
    * Lo que se le exigiría al confirmar "si": igual que `datos_faltantes`, salvo para quien respondió "no" (ahí
    * `datos_faltantes` viene [] y esta trae los obligatorios vacíos reales). Ausente (backend anterior) = `datos_faltantes`.
@@ -212,12 +225,11 @@ if (DEBUG && new URLSearchParams(window.location.search).has('reiniciar')) {
 const SIM_SIN_MATERNO = DEBUG && new URLSearchParams(window.location.search).has('sin-materno')
 /** Debug: `&sin-paterno`, lo mismo con el apellido paterno (`campos.ap_paterno: false`). */
 const SIM_SIN_PATERNO = DEBUG && new URLSearchParams(window.location.search).has('sin-paterno')
-/**
- * Modo del simulador: registro interno (`modo_formulario: false`, el anfitrión registra los datos y el formulario no
- * los pide) por defecto. Debug: `&registro-externo` (alias `&modo-formulario`) simula registro externo: registrado
- * solo con su celular, sin nombre ni apellidos, y le faltan nombres, apellidos, DNI y correo.
+/*
+ * Ya no hay modos de registro: `&registro-externo` / `&modo-formulario` no tienen efecto. Por defecto, el caso más
+ * común: invitado con nombre registrado y sin obligatorios faltantes. `&faltan=` (obligatorios vacíos) y
+ * `&opcionales=` (opcionales vacíos) arman cualquier combinación.
  */
-const SIM_MODO_FORMULARIO = DEBUG && ['registro-externo', 'modo-formulario'].some((p) => new URLSearchParams(window.location.search).has(p))
 /**
  * Debug: alergias y mensaje configurables. `&sin-alergias` / `&sin-mensaje` los desactivan (`campos.<campo>: false`);
  * `&alergias-obligatorio` / `&mensaje-obligatorio` los vuelven obligatorios (`campos_obligatorios.<campo>: true`).
@@ -233,7 +245,7 @@ const leer = (clave: string): RespuestaApi | null => {
 }
 const respuestaGuardada = () => leer(CLAVE_SIM)
 /**
- * Debug: `&faltan=dni,telefono` (cualquiera de dni, ap_paterno, ap_materno, correo, telefono) simula un invitado al que el
+ * Debug: `&faltan=dni,ap_materno` (cualquiera de nombres, dni, ap_paterno, ap_materno) simula un invitado al que el
  * anfitrión le pidió esos datos después de registrarlo. Lo que complete se recuerda hasta `&reiniciar`.
  */
 /**
@@ -244,12 +256,19 @@ const SIM_BLOQUEADA = DEBUG && new URLSearchParams(window.location.search).has('
 const SIM_FALTAN = DEBUG
   ? datosFaltantes([
       ...(new URLSearchParams(window.location.search).get('faltan')?.split(',') ?? []),
-      // Registro externo sin `&faltan`: recién registrado con su celular (le falta todo lo demás). Con `&faltan=…`
-      // (incluso vacío) le falta exactamente eso.
-      ...(SIM_MODO_FORMULARIO && !SIM_PARAMS.has('faltan') ? ['nombres', 'ap_paterno', 'ap_materno', 'dni', 'correo'] : []),
       ...(SIM_BLOQUEADA ? ['dni'] : []),
     ])
   : []
+/** Debug: `&opcionales=dni,ap_materno` (de ap_materno, dni): activos, no obligatorios y vacíos. */
+const SIM_OPCIONALES = DEBUG
+  ? datosFaltantes(SIM_PARAMS.get('opcionales')?.split(',') ?? []).filter((d) => d !== 'nombres' && d !== 'ap_paterno' && !SIM_FALTAN.includes(d))
+  : []
+/** `datos_opcionales`: los opcionales que siguen vacíos (lo que completó, o escribió al responder, ya no). */
+const simOpcionales = (): DatoFaltante[] => {
+  const hechos = simCompletados()
+  const materno = respuestaGuardada()?.ap_materno
+  return SIM_OPCIONALES.filter((d) => !hechos[d] && !(d === 'ap_materno' && (materno || SIM_SIN_MATERNO)))
+}
 /** Bloqueada mientras Django la marque con datos faltantes. */
 const simBloqueo = () => {
   const bloqueada = SIM_BLOQUEADA && simFaltantes().length > 0
@@ -275,15 +294,16 @@ const simFaltantes = (): DatoFaltante[] => (respuestaGuardada()?.asistencia === 
 /** Datos de prueba sin los que le faltan, con los que ya completó. */
 const simDatos = () => {
   const hechos = simCompletados()
-  const falta = (d: DatoFaltante) => SIM_FALTAN.includes(d) && !hechos[d]
+  const falta = (d: DatoFaltante) => (SIM_FALTAN.includes(d) || SIM_OPCIONALES.includes(d)) && !hechos[d]
   return {
     nombres: falta('nombres') ? null : hechos.nombres ?? PRUEBA.nombres,
     ap_paterno: falta('ap_paterno') ? null : hechos.ap_paterno ?? PRUEBA.ap_paterno,
     ap_materno: falta('ap_materno') ? null : hechos.ap_materno ?? PRUEBA.ap_materno,
     tipo_doc: falta('dni') ? null : PRUEBA.tipo_doc,
     documento: falta('dni') ? null : hechos.dni ?? PRUEBA.documento,
-    correo: falta('correo') ? null : hechos.correo ?? PRUEBA.correo,
-    telefono: falta('telefono') ? null : hechos.telefono ?? PRUEBA.telefono,
+    // Contacto: lo registra el anfitrión (para probar una invitación sin alguno, `&contacto=`).
+    correo: PRUEBA.correo,
+    telefono: PRUEBA.telefono,
   }
 }
 /** Debug: `&contacto=whatsapp|correo|ninguno` limita los contactos que muestra (chips del canal de confirmación). */
@@ -308,20 +328,18 @@ const simValidarDatos = (cuerpo: Record<string, unknown>, faltan: DatoFaltante[]
   for (const d of faltan) {
     const v = String(cuerpo[d] ?? '').trim()
     if (d === 'dni' && !/^\d{8}$/.test(v)) errores.dni = [v ? 'El DNI tiene 8 dígitos.' : 'Ingresa tu DNI.']
-    if (d === 'correo' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errores.correo = [v ? 'Ingresa un correo válido.' : 'Ingresa tu correo.']
-    if (d === 'telefono' && !/^(\+?51)?9\d{8}$/.test(v.replace(/[\s-]/g, ''))) errores.telefono = [v ? 'Ingresa un celular válido.' : 'Ingresa tu celular.']
     if (d === 'ap_materno' && !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]{2,40}$/.test(v)) errores.ap_materno = [v ? 'Usa solo letras (2 a 40).' : 'Ingresa tu apellido materno.']
     if (d === 'nombres' && !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]{2,60}$/.test(v)) errores.nombres = [v ? 'Usa solo letras (2 a 60).' : 'Ingresa tu nombre.']
     if (d === 'ap_paterno' && !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]{2,40}$/.test(v)) errores.ap_paterno = [v ? 'Usa solo letras (2 a 40).' : 'Ingresa tu apellido paterno.']
   }
   return errores
 }
-/** Guarda los datos que faltaban (el celular, como Django, sin +51). Devuelve los que quedaron completos. */
+/** Guarda los datos que faltaban. Devuelve los que quedaron completos. */
 const simGuardarDatos = (cuerpo: Record<string, unknown>, faltan: DatoFaltante[]) => {
   const hechos = simCompletados()
   for (const d of faltan) {
     const v = String(cuerpo[d] ?? '').trim()
-    if (v) hechos[d] = d === 'telefono' ? v.replace(/[\s-]/g, '').replace(/^\+?51/, '') : v
+    if (v) hechos[d] = v
   }
   localStorage.setItem(CLAVE_SIM_COMPLETADOS, JSON.stringify(hechos))
   return faltan.filter((d) => hechos[d])
@@ -343,9 +361,9 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
         ap_materno: SIM_SIN_MATERNO ? null : simDatos().ap_materno ?? guardada?.ap_materno ?? null,
       },
       campos: { ap_paterno: !SIM_SIN_PATERNO, ap_materno: !SIM_SIN_MATERNO, ...SIM_CAMPOS },
-      modo_formulario: SIM_MODO_FORMULARIO,
       campos_obligatorios: SIM_OBLIGATORIOS,
       datos_faltantes_si_asiste: simFaltantesReales(),
+      datos_opcionales: simOpcionales(),
       ...simBloqueo(),
       contacto: simContacto(),
       datos_faltantes: simFaltantes(),
@@ -385,6 +403,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       respuesta: simDetalle(guardada),
       datos_faltantes: simFaltantes(),
       datos_faltantes_si_asiste: simFaltantesReales(),
+      datos_opcionales: simOpcionales(),
       ...simBloqueo(),
     } as T
   }
@@ -397,15 +416,16 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
     let completados: DatoFaltante[]
     if (guardada?.asistencia === 'no') {
       // Quien no asiste: no se le exige nada (nunca 400). Guarda los datos válidos de campos vacíos; lo inválido se ignora.
-      const validos = simFaltantesReales().filter((d) => datos[d] && !Object.keys(simValidarDatos(datos, [d])).length)
+      const validos = [...simFaltantesReales(), ...simOpcionales()].filter((d) => datos[d] && !Object.keys(simValidarDatos(datos, [d])).length)
       completados = validos.length ? simGuardarDatos(datos, validos) : []
     } else {
-      const faltan = simFaltantes()
+      // Exige los obligatorios vacíos; de los opcionales vacíos, acepta los que llegan (uno inválido: 400 en su clave).
+      const faltan = [...simFaltantes(), ...simOpcionales().filter((d) => String(datos[d] ?? '').trim())]
       const errores = simValidarDatos(datos, faltan)
       if (Object.keys(errores).length) throw new ErrorApi(400, { error: 'Revisa los datos marcados.', errores })
       completados = simGuardarDatos(datos, faltan)
     }
-    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), ...simBloqueo() } as T
+    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), datos_opcionales: simOpcionales(), ...simBloqueo() } as T
   }
   // POST /api/respuestas/
   // El permiso del código sirve para una sola respuesta: para cambiarla hay que verificar otra vez.
@@ -421,16 +441,16 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
     throw new ErrorApi(409, { motivo: 'datos_incompletos', error: 'Completa tus datos antes de responder.', datos_faltantes: simFaltantes() })
   }
   let nueva = cuerpo as RespuestaApi
-  // Campos que el panel desactivó: Django los ignora si llegan.
-  for (const c of ['alergias', 'mensaje'] as const) if (!SIM_CAMPOS[c] && c in nueva) {
+  // Campos que el panel desactivó, y el correo y el celular (no se piden al invitado): Django los ignora si llegan.
+  for (const c of [...(['alergias', 'mensaje'] as const).filter((c) => !SIM_CAMPOS[c]), ...DATOS_CONTACTO]) if (c in nueva) {
     const { [c]: _, ...resto } = nueva
     nueva = resto as RespuestaApi
   }
-  // DNI, correo y celular que le faltan: obligatorios en el "si" con formulario (con edad); en el "no" y en el "si"
+  // DNI y demás datos de registro que le faltan: obligatorios en el "si" con formulario (con edad); en el "no" y en el "si"
   // rápido se aceptan sin exigirlos. El apellido materno sigue su regla de siempre (lo pide el formulario).
-  // Registro externo: se exige todo lo que falta (aunque su respuesta vigente sea "no"; ahí `datos_faltantes` viene
-  // vacío). Registro interno: no se exige ningún dato de registro en /respuestas/ (se completan en /datos/).
-  const faltanAhora = SIM_MODO_FORMULARIO ? simFaltantesReales() : []
+  // Obligatorios vacíos: se exigen en el "si" con formulario (aunque su respuesta vigente sea "no"; ahí
+  // `datos_faltantes` viene vacío). Los opcionales vacíos se aceptan si llegan, sin exigirlos.
+  const faltanAhora = simFaltantesReales()
   if (nueva.asistencia === 'si' && nueva.edad) {
     const errores = simValidarDatos(nueva, faltanAhora)
     // Alergias y mensaje obligatorios (activos): solo en el "si" con formulario.
@@ -438,7 +458,11 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
     if (!errores.alergias && SIM_CAMPOS.mensaje && SIM_OBLIGATORIOS.mensaje && !String(nueva.mensaje ?? '').trim()) errores.mensaje = ['Escribe unas palabras para la quinceañera.']
     if (Object.keys(errores).length) throw new ErrorApi(400, { error: 'Revisa los datos del formulario.', errores })
   }
-  const validos = faltanAhora.filter((d) => nueva[d] && !Object.keys(simValidarDatos(nueva, [d])).length)
+  const opcionalesMal = simValidarDatos(nueva, simOpcionales().filter((d) => String(nueva[d] ?? '').trim()))
+  if (nueva.asistencia === 'si' && nueva.edad && Object.keys(opcionalesMal).length) {
+    throw new ErrorApi(400, { error: 'Revisa los datos del formulario.', errores: opcionalesMal })
+  }
+  const validos = [...faltanAhora, ...simOpcionales()].filter((d) => nueva[d] && !Object.keys(simValidarDatos(nueva, [d])).length)
   if (validos.length) simGuardarDatos(nueva, validos)
   if (nueva.asistencia === 'si') {
     if (guardada?.asistencia === 'si') throw new ErrorApi(409, { error: 'Tu asistencia ya está confirmada.' })
@@ -521,7 +545,7 @@ export const verificarOtp = (codigo: string, canal: Canal, otp: string) =>
 export type ConfirmacionEnviada = { canal: Canal; enviada: boolean }
 
 /**
- * Completa los datos que le faltan (solo los de `datos_faltantes`; Django ignora el resto y nunca sobrescribe lo que
+ * Completa los datos que le faltan (solo los de `datos_faltantes`, nunca correo ni celular; Django ignora el resto y nunca sobrescribe lo que
  * registró el anfitrión). Usa el permiso del código sin consumirlo. 400 con `errores` por campo; 401 como /respuestas/.
  */
 export const completarDatos = (codigo: string, datos: DatosCompletados, token: string) =>

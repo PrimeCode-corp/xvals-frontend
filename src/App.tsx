@@ -145,7 +145,7 @@ function App() {
         </Suspense>
       )}
       {/* Siempre en el mismo lugar del árbol: si se adelantó, al llegar los datos no se vuelve a montar */}
-      {/* Sin nombre (`modo_formulario`: lo escribe en el formulario): "Con cariño para ti" */}
+      {/* Sin nombre registrado (lo escribe en el formulario): "Con cariño para ti" */}
       <Entrada invitado={invitado.estado === 'listo' ? nombreInvitado(invitado.datos) || 'ti' : undefined} onEntrar={entrar} lista={preparada}
         progreso={!adelantada ? progreso : valida ? PARTE_DATOS + (1 - PARTE_DATOS) * progreso : avanceDatos}
         paso={(adelantada ? 1 - PARTE_DATOS : 1) / pasos} bloqueada={adelantada && !preparada} />

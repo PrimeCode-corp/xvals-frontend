@@ -6,7 +6,7 @@ import { marcarBloqueo, useCodigoInvitacion, useInvitado } from '../store/invita
 import { img } from './hero/assets'
 import { Brillo } from './hero/Decor'
 import { conf } from './confirmar/assets'
-import { REGLAS_DATOS, erroresDeApi, valorDato } from './confirmar/campos-datos'
+import { REGLAS_DATOS, erroresDeApi } from './confirmar/campos-datos'
 import { CampoDato } from './confirmar/CampoDato'
 import { canalInicial, canalesDe, guardarCanal } from './confirmar/canal'
 import type { Verificacion } from './confirmar/ConfirmarEnvio'
@@ -18,23 +18,24 @@ import './confirmar/confirmar.css'
 
 /*
  * Página para completar los datos que le faltan (`/i/<token>/datos`). El anfitrión puede volver obligatorio un dato
- * (DNI, apellido materno, correo o celular) después de registrar a sus invitados; el panel les envía este enlace
+ * (DNI o un apellido; el correo y el celular no se piden aquí: los registra él en el panel) después de registrar a
+ * sus invitados; el panel les envía este enlace
  * ("Pedir datos faltantes"), por correo o con la plantilla de la invitación de WhatsApp, así que la página se
- * explica sola. Pasos: verificar con el código (como al confirmar) → escribir solo lo que falta → POST …/datos/.
+ * explica sola. Pasos: verificar con el código (como al confirmar) → escribir lo que falta → POST …/datos/.
+ * Exige los obligatorios vacíos (`datos_faltantes`) y, en el mismo formulario, acepta los opcionales vacíos
+ * (`datos_opcionales`, marcados «(opcional)»: se envían solo si se llenan). Sin obligatorios pendientes no hay formulario.
  * Ese permiso no se consume: sirve igual para quien ya confirmó. Va en su propio chunk, sin entrada, hero ni música.
  */
 
 /** Orden de los campos en el formulario (el mismo que en el de confirmación). */
-const ORDEN: readonly DatoFaltante[] = ['nombres', 'ap_paterno', 'ap_materno', 'dni', 'telefono', 'correo']
+const ORDEN: readonly DatoFaltante[] = ['nombres', 'ap_paterno', 'ap_materno', 'dni']
 
-/** "tu DNI y tu celular": lo que le falta, para el texto de la página. */
+/** "tu apellido materno y tu DNI": lo que le falta, para el texto de la página. */
 const NOMBRE_DATO: Record<DatoFaltante, string> = {
   dni: 'tu DNI',
   nombres: 'tu nombre',
   ap_paterno: 'tu apellido paterno',
   ap_materno: 'tu apellido materno',
-  correo: 'tu correo electrónico',
-  telefono: 'tu celular',
 }
 const enumerar = (datos: readonly DatoFaltante[]) => {
   const n = datos.map((d) => NOMBRE_DATO[d])
@@ -47,12 +48,16 @@ const BOTON_SECUNDARIO =
 function Tarjeta() {
   const inv = useInvitado()
   const codigo = useCodigoInvitacion()
-  /** Nombre que escribió aquí (sin nombre en la invitación, `modo_formulario`): se usa en el "¡Listo!". */
+  /** Nombre que escribió aquí (sin nombre en la invitación): se usa en el "¡Listo!". */
   const [escrito, setEscrito] = useState<{ nombres?: string; ap_paterno?: string; ap_materno?: string }>({})
   /** Lo que le falta: según la invitación y, tras verificar, según Django. Sin los apellidos que el panel desactivó. */
   const filtrar = (lista: readonly DatoFaltante[]) =>
     ORDEN.filter((d) => lista.includes(d) && !(d === 'ap_materno' && inv.sinApMaterno) && !(d === 'ap_paterno' && inv.sinApPaterno))
   const [faltan, setFaltan] = useState<DatoFaltante[]>(() => filtrar(inv.datosFaltantes ?? []))
+  /** Opcionales vacíos (`datos_opcionales`): se ofrecen junto a los obligatorios, sin exigirlos. */
+  const [opcionales, setOpcionales] = useState<DatoFaltante[]>(() => filtrar(inv.datosOpcionales ?? []))
+  /** Campos del formulario, en orden: los obligatorios y los opcionales (un dato no está en ambas listas). */
+  const campos = ORDEN.filter((d) => faltan.includes(d) || opcionales.includes(d))
   const [paso, setPaso] = useState<'inicio' | 'formulario' | 'listo'>('inicio')
   const [verificacion, setVerificacion] = useState<Verificacion | null>(null)
   /** Respondió que no asistirá: Django no le pide datos (`datos_faltantes` viene vacío), aunque abra un enlace antiguo. */
@@ -78,7 +83,8 @@ function Tarjeta() {
   useEffect(() => { if (paso !== 'inicio') titulo.current?.focus() }, [paso])
 
   const revisar = (campo: DatoFaltante, valor: string) => {
-    const error = REGLAS_DATOS[campo](valor.trim())
+    // Opcional: vacío está bien; escrito, se valida.
+    const error = !valor.trim() && !faltan.includes(campo) ? null : REGLAS_DATOS[campo](valor.trim())
     setErrores((antes) => {
       if ((antes[campo] ?? null) === error) return antes
       const nuevos = { ...antes }
@@ -107,6 +113,7 @@ function Tarjeta() {
     // Django dice qué falta de verdad (pudo completarlo en otra pestaña o el anfitrión cargarlo); sin el campo, lo de antes.
     const ahora = v.datos_faltantes ? filtrar(datosFaltantes(v.datos_faltantes)) : faltan
     setFaltan(ahora)
+    if (Array.isArray(v.datos_opcionales)) setOpcionales(filtrar(datosFaltantes(v.datos_opcionales)))
     if (v.respuesta) setNoAsiste(v.respuesta.asistencia === 'no')
     // Nada que completar (lo completó antes o ya no asiste): se queda en el aviso de "no falta nada", no en el "¡Listo!".
     if (!ahora.length) {
@@ -126,6 +133,7 @@ function Tarjeta() {
       setEscrito((antes) => ({ ...antes, nombres: datos.nombres ?? antes.nombres, ap_paterno: datos.ap_paterno ?? antes.ap_paterno, ap_materno: datos.ap_materno ?? antes.ap_materno }))
       const quedan = filtrar(datosFaltantes(r.datos_faltantes))
       setFaltan(quedan)
+      if (Array.isArray(r.datos_opcionales)) setOpcionales(filtrar(datosFaltantes(r.datos_opcionales)))
       // Completó lo que faltaba: la invitación ya abre ("Ver la invitación" y "Confirmar asistencia" la cargan de nuevo).
       if (typeof r.bloqueada === 'boolean') marcarBloqueo(r.bloqueada)
       if (quedan.length) setErrorEnvio('Aún falta completar algún dato.')
@@ -158,14 +166,16 @@ function Tarjeta() {
     const form = new FormData(e.currentTarget)
     const valores: DatosCompletados = {}
     const nuevos: Record<string, string> = {}
-    for (const d of faltan) {
+    for (const d of campos) {
       const v = String(form.get(d) ?? '').trim()
+      // Opcional sin llenar: no se valida ni se envía.
+      if (!v && !faltan.includes(d)) continue
       const error = REGLAS_DATOS[d](v)
       if (error) nuevos[d] = error
-      else valores[d] = valorDato(d, v)
+      else valores[d] = v
     }
     setErrores(nuevos)
-    const primero = faltan.find((d) => nuevos[d])
+    const primero = campos.find((d) => nuevos[d])
     if (primero) {
       setActivo(primero)
       e.currentTarget.querySelector<HTMLElement>(`[name="${primero}"]`)?.focus()
@@ -242,8 +252,8 @@ function Tarjeta() {
       ) : (
         <form ref={formulario} onSubmit={enviar} noValidate aria-label="Completar mis datos" className="mt-4 text-left">
           <div className="xf-campos flex flex-col gap-3.5">
-            {faltan.map((d) => (
-              <CampoDato key={d} campo={d} validacion={validacion(d)} aviso={activo === d ? errores[d] : undefined} />
+            {campos.map((d) => (
+              <CampoDato key={d} campo={d} validacion={validacion(d)} aviso={activo === d ? errores[d] : undefined} requerido={faltan.includes(d)} />
             ))}
           </div>
           <div className="mt-6 text-center">

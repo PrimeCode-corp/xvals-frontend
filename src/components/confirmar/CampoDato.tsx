@@ -24,7 +24,7 @@ type Validacion = {
   onChange: (e: { currentTarget: { value: string } }) => void
 }
 
-/** Un campo de dato faltante (DNI, apellido materno, correo o celular), con su etiqueta y su aviso. */
+/** Un campo de dato faltante (nombres, apellidos o DNI), con su etiqueta y su aviso. */
 export function CampoDato({ campo, validacion, aviso, requerido = true, inicial }: {
   campo: DatoFaltante
   validacion: Validacion
@@ -33,7 +33,11 @@ export function CampoDato({ campo, validacion, aviso, requerido = true, inicial 
   requerido?: boolean
   inicial?: string
 }) {
-  const etiqueta = <label className="xf-label" htmlFor={campo}>{ETIQUETA_DATO[campo]} {requerido ? '*' : <em>(opcional)</em>}</label>
+  // Celular (`.xf-movil`, media fila): "Ap. paterno/materno", así con «(opcional)» cabe en un renglón.
+  const nombre = campo === 'ap_paterno' || campo === 'ap_materno'
+    ? <><span className="xf-solo-pc">Apellido</span><span className="xf-solo-movil">Ap.</span> {campo === 'ap_paterno' ? 'paterno' : 'materno'}</>
+    : ETIQUETA_DATO[campo]
+  const etiqueta = <label className="xf-label" htmlFor={campo}>{nombre} {requerido ? '*' : <em>(opcional)</em>}</label>
   const comunes = { className: 'xf-input', id: campo, required: requerido, defaultValue: inicial, ...validacion }
   return (
     <div className="xf-field flex-1">
@@ -45,13 +49,6 @@ export function CampoDato({ campo, validacion, aviso, requerido = true, inicial 
             if (v !== e.currentTarget.value) e.currentTarget.value = v
             validacion.onChange(e)
           }} />
-      ) : campo === 'telefono' ? (
-        <div className="xf-tel">
-          <span aria-hidden="true">+51</span>
-          <input {...comunes} type="tel" inputMode="tel" maxLength={13} placeholder="987 654 321" autoComplete="tel-national" />
-        </div>
-      ) : campo === 'correo' ? (
-        <input {...comunes} type="email" inputMode="email" maxLength={120} placeholder="tucorreo@ejemplo.com" autoComplete="email" autoCapitalize="none" spellCheck={false} />
       ) : (
         <input {...comunes} type="text" maxLength={campo === 'nombres' ? 60 : 40}
           placeholder={campo === 'nombres' ? 'Tus nombres' : campo === 'ap_paterno' ? 'Tu apellido paterno' : 'Tu apellido materno'}

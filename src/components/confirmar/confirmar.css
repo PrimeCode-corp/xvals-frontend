@@ -29,7 +29,6 @@ fieldset > .xf-aviso{left:212px}
 .xf-input[type=number]::-webkit-inner-spin-button,.xf-input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .xf-input[type=number]{-moz-appearance:textfield}
 .xf-sel{position:relative}.xf-sel svg{position:absolute;right:12px;top:50%;margin-top:-7px;pointer-events:none}
-.xf-tel{position:relative}.xf-tel span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:600;color:#8E2A55}.xf-tel .xf-input{padding-left:50px}
 
 /* ¿Nos acompañarás? */
 .xf-att{position:relative;flex:1;cursor:pointer}
@@ -141,6 +140,8 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 .xf-movil .xf-label{font-size:12px}
 /* Celular: la etiqueta de alergias comparte fila con la edad; corta, para que no ocupe dos renglones */
 .xf-movil .xf-solo-pc{display:none}
+.xf-solo-movil{display:none}
+.xf-movil .xf-solo-movil{display:inline}
 .xf-movil .xf-input{height:46px;font-size:19px}
 .xf-movil textarea.xf-input{min-height:78px}
 .xf-movil .xf-att-grande span{height:58px;font-size:21px}

@@ -20,8 +20,8 @@ import './confirmar.css'
 import { EVENTO, QUINCEANERA } from '../../datos'
 import { INVITADO_GENERICO, enlaceDatos, nombreInvitado } from '../../invitacion'
 import { marcarBloqueo, useCodigoInvitacion, useEstadoInvitado, useInvitado } from '../../store/invitado'
-import { DATOS_FALTANTES, ErrorApi, enviarRespuesta, type Canal, type DatoFaltante, type DetalleRespuesta, type RespuestaApi } from '../../api'
-import { REGLAS_DATOS, erroresDeApi, valorDato } from './campos-datos'
+import { DATOS_CONTACTO, DATOS_FALTANTES, ErrorApi, enviarRespuesta, type Canal, type DatoFaltante, type DetalleRespuesta, type RespuestaApi } from '../../api'
+import { REGLAS_DATOS, erroresDeApi } from './campos-datos'
 import { Aviso, CampoDato } from './CampoDato'
 import { canalInicial, guardarCanal } from './canal'
 
@@ -170,12 +170,12 @@ const SEPARACION_MOVIL = 8
 /**
  * Celular: alto (sin escalar) del lienzo con el formulario medido + separación + regalo. Si no cabe en la pantalla, el
  * lienzo se achica para que formulario y regalo se vean juntos, pero no menos de PISO_MOVIL de la escala por ancho:
- * con muchos campos (registro externo) en un celular bajo, el regalo queda debajo (se llega desplazándose) antes que
+ * con muchos campos (datos de registro vacíos) en un celular bajo, el regalo queda debajo (se llega desplazándose) antes que
  * volver ilegible el formulario.
  */
 const altoMovil = (altoForm: number) => altoForm + SEPARACION_MOVIL + 368 * ESCALA_REGALO_MOVIL
 const PISO_MOVIL = 0.8
-/** Celular: alto aproximado del formulario antes de medirlo (el de registro interno con todo activo). */
+/** Celular: alto aproximado del formulario antes de medirlo (sin datos de registro que pedir, con todo activo). */
 const FORM_MOVIL_INICIAL = 760
 const cajaDelLibro = (ancho: number, alto: number) => ({
   ancho: Math.min(((alto - 96) * 9) / 16, ancho - 32, 472.5),
@@ -345,12 +345,7 @@ const REGLAS: Record<string, (v: string) => string | null> = {
   canal_confirmacion: (v) => (v === 'whatsapp' || v === 'correo' ? null : 'Elige dónde quieres recibir tu código y tu confirmación'),
 }
 /** Orden en que aparecen en el formulario (para enfocar el primero que falte). */
-const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'dni', 'telefono', 'correo', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
-/**
- * Datos que el anfitrión volvió obligatorios después de registrarlo (`datos_faltantes`): se piden en el formulario
- * solo si le faltan. El apellido materno no va aquí: tiene su propio campo, que se pide siempre.
- */
-const DATOS_EN_FORMULARIO = ['dni', 'telefono', 'correo'] as const satisfies readonly DatoFaltante[]
+const ORDEN_CAMPOS = ['nombres', 'ap_paterno', 'ap_materno', 'edad', 'dni', 'alergias', 'mensaje', 'canal_confirmacion', 'consentimiento']
 
 /** La verificación con código aún sirve (se llama solo al enviar, fuera del render). */
 const vigente = (vence: number) => vence > Date.now()
@@ -500,27 +495,24 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
    * un backend que aún no manda `datos_faltantes_si_asiste` (tras un "no", `datos_faltantes` viene vacío).
    */
   const [faltanAdemas, setFaltanAdemas] = useState<DatoFaltante[]>([])
-  /** Se le exigiría al confirmar (`datos_faltantes_si_asiste`, o lo pidió Django) y el panel no lo desactivó. */
-  const falta = (d: DatoFaltante) => (!!inv.datosFaltantesSiAsiste?.includes(d) || faltanAdemas.includes(d))
-    && !(d === 'ap_paterno' && inv.sinApPaterno) && !(d === 'ap_materno' && inv.sinApMaterno)
-  // Registrado solo con su correo o celular (`modo_formulario`): se pide únicamente lo que está en `datos_faltantes`,
-  // nombres y apellidos incluidos (el materno no se pide si no está ahí).
-  /*
-   * Registro externo (`modo_formulario: true`): el anfitrión lo registró solo con su correo o celular y el formulario
-   * pide lo que esté en `datos_faltantes_si_asiste` (nombres y apellidos incluidos).
-   * Registro interno (`modo_formulario: false`): el anfitrión registra sus datos en el panel; el formulario no pide
-   * ningún dato de registro (ni nombres, apellidos, DNI, correo o celular), aunque falten: solo confirma. Lo que falte
-   * se completa en /i/<token>/datos.
+  /** Datos de registro que envió en esta visita: ya no se piden y no hace falta ir a /datos por ellos. */
+  const [completadosAqui, setCompletadosAqui] = useState<DatoFaltante[]>([])
+  const apellidoInactivo = (d: DatoFaltante) => (d === 'ap_paterno' && !!inv.sinApPaterno) || (d === 'ap_materno' && !!inv.sinApMaterno)
+  /**
+   * Regla única (sin modos de registro): el formulario pide lo que está vacío. Obligatorio: `datos_faltantes_si_asiste`
+   * (o lo que Django reclamó con un 400); opcional: `datos_opcionales`. Ni un apellido desactivado ni lo ya enviado.
    */
-  // Registro externo y apellido materno activo en Ajustes: se pide siempre (el invitado da sus datos); obligatorio
-  // solo si Ajustes lo marca así (llega en `datos_faltantes_si_asiste`), si no, opcional. Django lo acepta en ambos casos.
-  const maternoOpcional = !!inv.modoFormulario && !inv.sinApMaterno && !falta('ap_materno')
-  const bloqueado: Record<string, boolean> = inv.modoFormulario
-    ? { nombres: !falta('nombres'), ap_paterno: !falta('ap_paterno'), ap_materno: !!inv.sinApMaterno }
-    : { nombres: true, ap_paterno: true, ap_materno: true }
+  const falta = (d: DatoFaltante) => (!!inv.datosFaltantesSiAsiste?.includes(d) || faltanAdemas.includes(d))
+    && !apellidoInactivo(d) && !completadosAqui.includes(d)
+  const opcional = (d: DatoFaltante) => !falta(d) && !!inv.datosOpcionales?.includes(d) && !apellidoInactivo(d) && !completadosAqui.includes(d)
+  const pedir = (d: DatoFaltante) => falta(d) || opcional(d)
+  /** Campos que no se muestran (ni se validan ni se envían): datos que no se piden, alergias o mensaje desactivados. */
+  const bloqueado: Record<string, boolean> = Object.fromEntries(DATOS_FALTANTES.map((d) => [d, !pedir(d)]))
   // Alergias y mensaje que el panel desactivó: no se muestran, no se validan ni se envían.
   bloqueado.alergias = !!inv.sinAlergias
   bloqueado.mensaje = !!inv.sinMensaje
+  // Correo y celular: los registra el anfitrión en el panel; no se piden y nunca se envían.
+  for (const c of DATOS_CONTACTO) bloqueado[c] = true
   /**
    * Medios por los que puede recibir la confirmación: los que tiene la invitación (vienen enmascarados).
    * Se le pregunta cuál prefiere (`canal_confirmacion`); con uno solo, ya viene elegido. Por ahí mismo se le envía el código de verificación.
@@ -555,11 +547,6 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     setCanalGuardado(c)
     guardarCanal(codigo, c)
   }
-  /** DNI, celular o correo que le faltan (vea DATOS_EN_FORMULARIO): se quitan de la lista al enviarlos. */
-  const [porCompletar, setPorCompletar] = useState<DatoFaltante[]>(() =>
-    inv.modoFormulario ? DATOS_EN_FORMULARIO.filter((d) => inv.datosFaltantesSiAsiste?.includes(d)) : [])
-  /** Datos de registro que envió en esta visita (registro externo): ya no hace falta ir a /datos por ellos. */
-  const [completadosAqui, setCompletadosAqui] = useState<DatoFaltante[]>([])
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   /**
    * Envía la respuesta a Django. Los datos bloqueados (los que vinieron de la API) no se envían: Django ya los tiene
@@ -662,7 +649,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     const respuesta: RespuestaApi = { codigo, asistencia: datos.asistencia === 'no' ? 'no' : 'si' }
     for (const [campo, valor] of Object.entries(datos)) {
       if (campo === 'asistencia' || bloqueado[campo]) continue
-      const v = campo === 'telefono' ? valorDato('telefono', String(valor)) : String(valor).trim()
+      const v = String(valor).trim()
       if (v) respuesta[campo] = v
     }
     setErrorEnvio(null)
@@ -683,19 +670,8 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
       // Datos que le faltaban y acaba de enviar: ya no se piden y la tarjeta de sus datos los muestra.
       const enviados = DATOS_FALTANTES.filter((d) => respuesta[d])
       if (enviados.length) setCompletadosAqui((antes) => [...antes, ...enviados.filter((d) => !antes.includes(d))])
-      const completados = porCompletar.filter((d) => respuesta[d])
-      if (completados.length) {
-        setPorCompletar((antes) => antes.filter((d) => !completados.includes(d)))
-        setVerificada((v) => v && {
-          ...v,
-          datos: {
-            ...v.datos,
-            ...(respuesta.dni ? { tipo_doc: v.datos.tipo_doc ?? 'DNI', documento: respuesta.dni } : {}),
-            ...(respuesta.correo ? { correo: respuesta.correo } : {}),
-            ...(respuesta.telefono ? { telefono: respuesta.telefono } : {}),
-          },
-        })
-      }
+      const dni = respuesta.dni
+      if (dni) setVerificada((v) => v && { ...v, datos: { ...v.datos, tipo_doc: v.datos.tipo_doc ?? 'DNI', documento: dni } })
       if (respuesta.asistencia === 'si') {
         const campos: Record<string, string> = {}
         for (const [campo, valor] of Object.entries(respuesta)) if (campo !== 'codigo' && campo !== 'asistencia' && valor) campos[campo] = valor
@@ -725,21 +701,11 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
         setDetalle(null)
         recordarNombre(respuesta)
       } else if (e instanceof ErrorApi && e.status === 400 && respuesta.edad && Object.keys(erroresDeApi(e.datos, ORDEN_CAMPOS)).length) {
-        // Django rechazó algún dato (p. ej. el DNI o el celular que le faltaban): se marca en su campo, como los nuestros.
+        // Django rechazó algún dato (p. ej. el DNI que le faltaba): se marca en su campo, como los nuestros.
         const errs = erroresDeApi(e.datos, ORDEN_CAMPOS)
-        if (inv.modoFormulario) {
-          // Le pide un dato que no sabíamos que faltaba (el GET no lo decía): se agrega al formulario.
-          const nuevos = DATOS_EN_FORMULARIO.filter((d) => errs[d] && !porCompletar.includes(d))
-          if (nuevos.length) setPorCompletar((antes) => [...antes, ...nuevos])
-          // Nombres y apellidos (en registro externo solo se piden si faltan): también aparecen sus campos.
-          const otros = DATOS_FALTANTES.filter((d) => errs[d] && !faltanAdemas.includes(d))
-          if (otros.length) setFaltanAdemas((antes) => [...antes, ...otros])
-        } else {
-          // Registro interno: no hay campos de registro en el formulario. Si Django igual los reclamara, no se marcan
-          // (no existen): se avisa abajo, junto al botón.
-          for (const d of DATOS_FALTANTES) delete errs[d]
-          if (!Object.keys(errs).length) setErrorEnvio('No pudimos registrar tu respuesta. Escríbenos y lo resolvemos.')
-        }
+        // Respaldo: un dato que Django exige y la invitación no listaba aparece en el formulario, como obligatorio.
+        const otros = DATOS_FALTANTES.filter((d) => errs[d] && !falta(d) && !apellidoInactivo(d))
+        if (otros.length) setFaltanAdemas((antes) => [...antes, ...otros])
         setErrores(errs)
         setFaltan(Object.keys(errs).length > 0)
       } else if (e instanceof ErrorApi && e.status === 400 && respuesta.asistencia === 'si' && !respuesta.edad) {
@@ -801,15 +767,13 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
 
   const regla = (campo: string, valor: string, esMenorAhora = menor) => {
     if (bloqueado[campo]) return null
-    // Apellido materno opcional (registro externo, no obligatorio en Ajustes): vacío está bien; escrito, se valida.
-    if (campo === 'ap_materno' && maternoOpcional && !valor) return null
+    // Dato opcional (`datos_opcionales`): vacío está bien; escrito, se valida.
+    if ((DATOS_FALTANTES as readonly string[]).includes(campo) && opcional(campo as DatoFaltante) && !valor) return null
     // Alergias y mensaje obligatorios (panel): solo aquí, en el "sí" con formulario.
     if (campo === 'alergias' && inv.alergiasObligatorio && !valor) return 'Si no tienes alergias, escribe «Ninguna»'
     if (campo === 'mensaje' && inv.mensajeObligatorio && !valor) return `Escribe unas palabras para ${QUINCEANERA.nombre}`
     // Sin WhatsApp ni correo en la invitación no hay qué elegir (Django usa el medio del código).
     if (campo === 'canal_confirmacion' && !canales.length) return null
-    // DNI, celular y correo solo se piden si le faltan.
-    if ((DATOS_EN_FORMULARIO as readonly string[]).includes(campo) && !porCompletar.includes(campo as DatoFaltante)) return null
     let error = REGLAS[campo](valor)
     // Menor de 14: la autorización debe darla su madre, padre o tutor (no vale la casilla propia).
     if (campo === 'consentimiento' && esMenorAhora && valor !== 'tutor') error = AVISO_TUTOR
@@ -901,16 +865,15 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
 
   /*
    * Filas del formulario, con una regla general (no por combinación):
-   * 1. Datos de registro que se piden (nombres, ap. paterno, ap. materno, DNI, celular, en ese orden) de a dos por fila,
+   * 1. Datos de registro que se piden (nombres, ap. paterno, ap. materno, DNI, en ese orden) de a dos por fila,
    *    del mismo ancho; si sobra uno, ocupa la fila entera (sin huecos ni campos angostos sueltos).
-   * 2. El correo, siempre en su propia fila (es largo).
-   * 3. La edad (corta, 110px) comparte fila con las alergias; sin alergias, se suma a los datos del punto 1.
-   * 4. El mensaje, la pregunta del canal y la autorización, cada uno en su fila.
+   * 2. La edad (corta, 110px) comparte fila con las alergias; sin alergias, se suma a los datos del punto 1.
+   * 3. El mensaje, la pregunta del canal y la autorización, cada uno en su fila.
+   * El correo y el celular no se piden: los registra el anfitrión en el panel.
    */
   const conAlergias = !inv.sinAlergias
   const cortos = [
-    ...(['nombres', 'ap_paterno', 'ap_materno'] as const).filter((d) => !bloqueado[d]),
-    ...(['dni', 'telefono'] as const).filter((d) => porCompletar.includes(d)),
+    ...(['nombres', 'ap_paterno', 'ap_materno', 'dni'] as const).filter(pedir),
     ...(conAlergias ? [] : ['edad' as const]),
   ]
   const filas: (typeof cortos)[] = []
@@ -937,18 +900,13 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
     </div>
   )
   const campoCorto = (c: (typeof cortos)[number]) => c === 'edad' ? campoEdad() : (
-    // Apellido materno: opcional en registro externo si Ajustes no lo exige; si la invitación ya lo trae, viene escrito
-    <CampoDato key={c} campo={c} validacion={validacion(c)} aviso={activo === c ? errores[c] : undefined}
-      requerido={c !== 'ap_materno' || !maternoOpcional} inicial={c === 'ap_materno' ? inv.apMaterno ?? undefined : undefined} />
+    <CampoDato key={c} campo={c} validacion={validacion(c)} aviso={activo === c ? errores[c] : undefined} requerido={falta(c)} />
   )
   /** Campos abiertos. `fantasma`: la copia invisible que da el alto al formulario cerrado (con la autorización de un menor, la más alta). */
   const campos = (fantasma: boolean) => (
     <div className="xf-campos flex flex-col gap-3.5">
       {/* items-end: las etiquetas con «(opcional)» pueden ser más altas; así los campos quedan a la misma altura */}
       {filas.map((fila) => <div key={fila.join()} className="flex items-end gap-3">{fila.map(campoCorto)}</div>)}
-      {porCompletar.includes('correo') && (
-        <CampoDato campo="correo" validacion={validacion('correo')} aviso={activo === 'correo' ? errores.correo : undefined} />
-      )}
       {/* Alergias y mensaje: el panel los puede desactivar (no se muestran) o volver obligatorios */}
       {conAlergias && (
         <div className="flex items-end gap-3">
@@ -1147,7 +1105,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
           )}
           {/* Ya respondió pero el anfitrión le pidió datos que no tiene: se completan en su propia página */}
           {/* Solo a quien asistirá: a quien respondió que no, no se le piden datos */}
-          {/* Lo mismo que pide /datos (`datos_faltantes`), en ambos modos, menos lo que ya envió aquí */}
+          {/* Lo mismo que exige /datos (`datos_faltantes`), menos lo que ya envió aquí; por los opcionales solos no se muestra */}
           {respondida === 'si' && (inv.datosFaltantes ?? []).some((d) => !completadosAqui.includes(d)
             && !(d === 'ap_paterno' && inv.sinApPaterno) && !(d === 'ap_materno' && inv.sinApMaterno)) && (
             <a href={enlaceDatos(codigo)}
@@ -1177,7 +1135,7 @@ function Formulario({ onReservado }: { onReservado?: (alto: number) => void }) {
         <>
           <div className="xf-stag flex flex-1 flex-col gap-4 pt-1">
             {/* Para quién es: los datos que ya conocemos se muestran como dedicatoria, no como campos bloqueados
-                (sin nombre, `modo_formulario`: el genérico; su nombre lo escribe abajo) */}
+                (sin nombre: el genérico; su nombre lo escribe abajo) */}
             <div className="text-center">
               <p className="m-0 font-cinzel text-[10px] font-bold tracking-[.24em] text-[#B0874A] uppercase">Invitación para</p>
               <p className="m-0 mt-0.5 font-cormorant text-[25px] leading-tight font-bold text-[#6B2440] italic">
