@@ -1,0 +1,15 @@
+{
+  // Worker de QA en Cloudflare (Workers Builds lo despliega en cada merge a `qa`).
+  // El nombre debe coincidir exactamente con el Worker creado en Cloudflare.
+  // Producción sigue en Railway con el Caddyfile; las cabeceras de QA están en public/_headers.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "xvals-frontend-qa",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    // Salida de `npm run build`.
+    "directory": "./dist",
+    // SPA: las rutas sin archivo (/i/<token>, /i/<token>/confirmar, /i/<token>/datos) sirven index.html.
+    // Solo las navegaciones: un /assets/* que no existe da 404 (no el HTML guardado como imagen).
+    "not_found_handling": "single-page-application",
+  },
+}

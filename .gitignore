@@ -25,3 +25,7 @@ dist-ssr
 
 # Claves locales
 .env
+
+# Cloudflare Wrangler
+.wrangler
+.dev.vars*

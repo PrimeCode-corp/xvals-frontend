@@ -65,7 +65,7 @@
 	root * /app/dist
 
 	file_server {
-		hide .git .env*
+		hide .git .env* _headers
 	}
 
 	encode {

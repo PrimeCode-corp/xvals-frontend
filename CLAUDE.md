@@ -78,4 +78,6 @@ Sections share helpers across folders (e.g. `confirmar` imports `useEnPantalla`,
 
 **Deployment**: Railway builds `master` with Railpack, which serves `dist/` with Caddy using the root `Caddyfile` instead of its default (the build lands in `/app/dist`). Hashed `/assets/*` get `Cache-Control: public, max-age=31536000, immutable`; everything else gets `no-cache`. Railpack runs that file through Go `text/template`, so it must contain no double braces at all, not even in comments, or the build fails at "Railpack failed to prepare the build".
 
+QA runs on Cloudflare Workers (static assets): Workers Builds deploys the `qa` branch with `wrangler.jsonc` (Worker `xvals-frontend-qa`, `dist/` with SPA fallback). Its headers live in `public/_headers` (Caddy hides that file): keep them in sync with the `Caddyfile`. `VITE_*` variables are build-time, so they go in the Worker's build variables, and the backend must list the QA domain in `CORS_ALLOWED_ORIGINS`. Branch flow is X → qa → X → master: `.github/workflows/flujo-ramas.yml` (check "Origen del PR") and `.github/rulesets/*.json`, same as the admin repo.
+
 `src/assets/` holds only the images the app uses (unused ones and the large source PNGs were removed; they remain in git history).
