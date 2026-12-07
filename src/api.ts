@@ -149,6 +149,8 @@ export type VerificacionApi = {
    * `datos_faltantes` viene [] y esta trae los obligatorios vacíos reales). Ausente (backend anterior) = `datos_faltantes`.
    */
   datos_faltantes_si_asiste?: DatoFaltante[]
+  /** Pases extra asignados al invitado (entero ≥ 0). Ausente (backend anterior) = no se muestra. */
+  pases_extra?: number
 }
 
 /** Lo que se envía a `POST /api/invitacion/<codigo>/datos/`: los obligatorios que le faltan y los opcionales que llenó. */
@@ -172,6 +174,8 @@ export type CompletarDatosApi = {
    * `datos_faltantes` viene [] y esta trae los obligatorios vacíos reales). Ausente (backend anterior) = `datos_faltantes`.
    */
   datos_faltantes_si_asiste?: DatoFaltante[]
+  /** Pases extra asignados (como en la verificación). Ausente (backend anterior) = no se muestra. */
+  pases_extra?: number
 }
 
 /** Lo que el formulario envía. Los datos de la invitación no se reenvían: Django los tiene por el código. */
@@ -213,8 +217,21 @@ export const enmascararCorreo = (c: string) => {
 }
 export const enmascararCelular = (t: string) => `*** *** ${t.slice(-3)}`
 
-/** Como Django: un solo código vigente por invitación (del canal por el que salió); 30 s entre envíos sumando canales. */
-const sim = { intentos: 5, enviadoEn: 0, canal: null as Canal | null, anulado: false, permiso: false }
+/**
+ * Como Django: un solo código vigente por invitación (del canal por el que salió, el último envío exitoso); 30 s entre
+ * envíos por el mismo canal (cada canal con su espera) y a lo sumo 5 envíos por hora sumando los dos.
+ */
+const sim = {
+  intentos: 5,
+  enviadoEn: { whatsapp: 0, correo: 0 } as Record<Canal, number>,
+  /** Momentos de los envíos exitosos (para el tope de 5 por hora). */
+  envios: [] as number[],
+  canal: null as Canal | null,
+  anulado: false,
+  permiso: false,
+}
+const ESPERA_OTP_S = 30
+const ENVIOS_POR_HORA = 5
 
 /** La API simulada recuerda la respuesta en este navegador (para probar lo que se ve al volver a abrir el enlace). */
 const CLAVE_SIM = `xv-sim-respuesta-${CODIGO_PRUEBA}`
@@ -328,6 +345,12 @@ const simContacto = () => {
     correo: d.correo && ver('correo') ? enmascararCorreo(d.correo) : null,
   }
 }
+/**
+ * `pases_extra` (tras verificar y en …/datos/): 0 por defecto. Debug: `&pases=2` fija otro número; `&pases=no`
+ * simula un backend anterior que no lo manda (no se muestra el renglón).
+ */
+const SIM_PASES_PARAM = DEBUG ? SIM_PARAMS.get('pases') : null
+const SIM_PASES = SIM_PASES_PARAM === 'no' ? {} : { pases_extra: Math.max(0, Math.floor(Number(SIM_PASES_PARAM) || 0)) }
 const simDatosVerificados = (): VerificacionApi['datos'] => {
   const { tipo_doc, documento, correo, telefono } = simDatos()
   return { tipo_doc, documento, correo, telefono }
@@ -391,13 +414,26 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
     } as T
   }
   if (paso === 'otp' && !accion) {
-    const espera = 30 - Math.floor((Date.now() - sim.enviadoEn) / 1000)
-    if (sim.enviadoEn && espera > 0) throw new ErrorApi(429, { reenviar_en: espera })
-    sim.enviadoEn = Date.now()
+    const pedido = (cuerpo as { canal: Canal }).canal
+    const ahora = Date.now()
+    // Espera por canal (se evalúa primero, como Django): repetir el mismo antes de 30 s; el otro canal sale de
+    // inmediato. Un envío fallido (502) también cuenta para su canal; el simulador no falla, así que no se da aquí.
+    const espera = ESPERA_OTP_S - Math.floor((ahora - sim.enviadoEn[pedido]) / 1000)
+    if (sim.enviadoEn[pedido] && espera > 0) {
+      throw new ErrorApi(429, { motivo: 'espera_reenvio', reenviar_en: espera, error: 'Espera unos segundos para pedir otro código.' })
+    }
+    // Tope por hora (los dos canales juntos): bloquea ambos hasta que el más antiguo de la hora salga de la ventana.
+    sim.envios = sim.envios.filter((t) => ahora - t < 3600_000)
+    if (sim.envios.length >= ENVIOS_POR_HORA) {
+      const reenviar_en = Math.ceil((sim.envios[0] + 3600_000 - ahora) / 1000)
+      throw new ErrorApi(429, { motivo: 'limite_envios', reenviar_en, error: 'Pediste demasiados códigos. Inténtalo más tarde.' })
+    }
+    sim.enviadoEn[pedido] = ahora
+    sim.envios.push(ahora)
     sim.intentos = 5
     sim.anulado = false
-    sim.canal = (cuerpo as { canal: Canal }).canal
-    return { reenviar_en: 30, expira_en: 300 } as T
+    sim.canal = pedido
+    return { reenviar_en: ESPERA_OTP_S, expira_en: 300 } as T
   }
   if (paso === 'otp' && accion === 'verificar') {
     const { otp, canal } = cuerpo as { otp: string; canal: Canal }
@@ -422,6 +458,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       datos_faltantes_si_asiste: simFaltantesReales(),
       datos_opcionales: simOpcionales(),
       ...simBloqueo(),
+      ...SIM_PASES,
     } as T
   }
   // POST /api/invitacion/<codigo>/datos/: mismo permiso que /respuestas/, pero no lo consume.
@@ -442,7 +479,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       if (Object.keys(errores).length) throw new ErrorApi(400, { error: 'Revisa los datos marcados.', errores })
       completados = simGuardarDatos(datos, faltan)
     }
-    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), datos_opcionales: simOpcionales(), ...simBloqueo() } as T
+    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), datos_opcionales: simOpcionales(), ...simBloqueo(), ...SIM_PASES } as T
   }
   // POST /api/respuestas/
   // El permiso del código sirve para una sola respuesta: para cambiarla hay que verificar otra vez.
@@ -547,7 +584,11 @@ export async function obtenerInvitacion(codigo: string): Promise<InvitacionApi> 
   return llamar<InvitacionApi>('GET', `${ruta(codigo)}/`)
 }
 
-/** Envía (o reenvía) el código de verificación. 429 con `reenviar_en` si se pidió hace muy poco. */
+/**
+ * Envía (o reenvía) el código de verificación. 429 con `reenviar_en` y `motivo`: `espera_reenvio` si se pidió por el
+ * mismo canal hace menos de 30 s (la espera es por canal), `limite_envios` si se superaron los 5 envíos por hora
+ * (sumando canales: bloquea ambos). Sin `motivo` (backend anterior): la espera es compartida por los dos canales.
+ */
 export const enviarOtp = (codigo: string, canal: Canal) =>
   llamar<{ reenviar_en: number; expira_en: number }>('POST', `${ruta(codigo)}/otp/`, { canal })
 
