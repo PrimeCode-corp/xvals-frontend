@@ -19,6 +19,9 @@ código de invitación `tuiacE6HW_A2`, código OTP `123456`.
 > del invitado y el enlace es `/i/<token>` (el frontend acepta ambos formatos), `502` si no se pudo entregar el OTP, la
 > espera de 30 s suma los dos canales, y `tipo_doc` / `documento` pueden llegar `null`.
 >
+> **07/12/2026:** la espera de 30 s de `otp/` pasa a ser **por canal** (429 con `motivo`, ver 3) y la verificación y
+> `…/datos/` agregan `pases_extra` (ver 4 y 5.5).
+>
 > **28/11/2026** ([`CAMBIOS-IMPLEMENTADOS.md`](CAMBIOS-IMPLEMENTADOS.md)): `GET`, `otp/` y `otp/verificar/` piden
 > `Authorization: Bearer <token de la API>` (`VITE_API_BEARER`); `POST /api/respuestas/` sigue llevando ahí el permiso
 > del OTP. El OTP vence a los **5 min** (`expira_en: 300`).
@@ -276,16 +279,24 @@ Cuerpo:
 
 **400** — canal inválido o la invitación no tiene ese dato. **404 / 410** — como en el `GET`.
 
-**429** — se pidió otro código demasiado pronto o se superó el límite. Incluye cuánto esperar:
+**429** — se pidió otro código demasiado pronto o se superó el límite. Incluye cuánto esperar y por qué:
 
 ```json
-{ "reenviar_en": 18 }
+{ "motivo": "espera_reenvio", "reenviar_en": 18, "error": "Espera antes de pedir otro código." }
 ```
 
-Reglas sugeridas:
+- `motivo: "espera_reenvio"`: se pidió por el **mismo canal** hace menos de 30 s. La espera es **por canal**: pedir por
+  correo justo después de WhatsApp (o al revés) devuelve 200. `reenviar_en` es la espera de ese canal; el frontend
+  solo bloquea ese canal y deja pedir por el otro.
+- `motivo: "limite_envios"`: se superaron los 5 envíos por hora de la invitación (sumando los dos canales).
+  `reenviar_en` puede ser de minutos; el frontend bloquea **ambos** canales.
+- Sin `motivo` (backend anterior): el frontend trata la espera como compartida por los dos canales.
+- En el 200, `reenviar_en` es la espera del canal pedido.
 
-- Un OTP nuevo invalida el anterior.
-- Mínimo **30 s** entre envíos y máximo **5 envíos por hora** por invitación.
+Reglas:
+
+- Un OTP nuevo invalida el anterior **de cualquier canal**: solo hay un código vigente, el del último envío exitoso.
+- Mínimo **30 s** entre envíos **por el mismo canal** y máximo **5 envíos por hora** por invitación (sumando canales).
 - Genera el OTP con `secrets.randbelow(10**6)` y guárdalo **hasheado** (p. ej. `django.contrib.auth.hashers.make_password`).
 - WhatsApp: requiere la API de WhatsApp Business (Meta) con una **plantilla de autenticación** aprobada.
   Correo: cualquier proveedor SMTP / transaccional.
@@ -313,9 +324,14 @@ revise:
     "correo": "invitado@ejemplo.com",
     "telefono": "987654321"
   },
-  "respuesta": null
+  "respuesta": null,
+  "pases_extra": 2
 }
 ```
+
+- `pases_extra`: entero ≥ 0, los pases extra asignados al invitado. Solo llega aquí y en `…/datos/` (no en el `GET`
+  sin verificar). El frontend lo muestra en la ficha "Tus datos" (después de "Edad", también si es 0) solo si confirmó
+  `"si"`; si no llega (backend anterior), no muestra el renglón.
 
 - `token`: firmado y de corta duración (sugerido: **30 min**), ligado a la invitación. Por ejemplo con
   `django.core.signing.TimestampSigner().sign(str(invitacion.pk))`, o un JWT.
@@ -461,7 +477,7 @@ obligatorios pendientes no muestra formulario ("Tus datos están completos"), au
   registró el anfitrión. El frontend no envía `correo` ni `telefono` (Django los ignora si llegan).
 - **400** si falta algún obligatorio o un dato (obligatorio u opcional) no es válido: `{"error": "...", "errores": {"dni": ["Ingresa tu DNI."]}}`.
   Un opcional que no llega no es error.
-- **200**: `{"completados": ["dni"], "datos": {...}, "respuesta": {...}, "datos_faltantes": [], "datos_faltantes_si_asiste": [], "datos_opcionales": []}`.
+- **200**: `{"completados": ["dni"], "datos": {...}, "respuesta": {...}, "datos_faltantes": [], "datos_faltantes_si_asiste": [], "datos_opcionales": [], "pases_extra": 0}`.
 - **401** con `pedir_otp` como en `/api/respuestas/`: el frontend pide otro código y reenvía lo escrito.
 
 En `POST /api/respuestas/`, un `"si"` con formulario (con `edad`) **exige** los datos que estén en

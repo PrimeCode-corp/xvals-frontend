@@ -61,11 +61,14 @@ Cuerpo: `{ "canal": "whatsapp" | "correo" }`
 |---|---|---|
 | `200` | `{ "reenviar_en": 30, "expira_en": 600 }` | Código enviado. |
 | `400` | `{ "error", "errores"? }` | Canal no válido, o el invitado no tiene ese dato. |
-| `429` | `{ "reenviar_en": <s>, "error" }` | Pasaron menos de 30 s desde el último código, o ya se enviaron 5 en la última hora. |
+| `429` | `{ "motivo", "reenviar_en": <s>, "error" }` | `motivo: "espera_reenvio"`: menos de 30 s desde el último código **por ese mismo canal**. `motivo: "limite_envios"`: ya se enviaron 5 en la última hora (cualquier canal; `reenviar_en` puede ser de minutos). Si aplican los dos, gana `espera_reenvio`. |
 | `502` | `{ "error" }` | ⚠️ **Nuevo:** Meta o Mailtrap no pudieron entregar el código. Sugerimos ofrecer el otro canal. |
 
-- ⚠️ La espera de 30 s y el tope de 5 por hora son **por invitado, sumando los dos canales**. Pedir un código nuevo
-  invalida el anterior **de cualquier canal**.
+- ⚠️ **(07/12/2026)** La espera de 30 s es **por canal**: pedir por correo justo después de WhatsApp (o al revés)
+  responde `200`; un envío fallido (`502`) también cuenta para la espera de su canal. El tope de 5 por hora sigue siendo
+  **por invitado, sumando los dos canales**, y bloquea ambos. En el `200`, `reenviar_en` es la espera del canal pedido.
+  Pedir un código nuevo invalida el anterior **de cualquier canal** (solo vale el del último envío exitoso).
+- Un `429` sin `motivo` (backend anterior): el frontend trata la espera como compartida por los dos canales.
 - El código tiene 6 dígitos, se guarda hasheado y vence a los 10 min.
 - WhatsApp usa la plantilla de autenticación configurada en el panel (`plantilla_otp`, por defecto
   `codigo_verificacion`): cuerpo `{{1}}` = código, más el botón "copiar código". El correo es corto: "Tu código es 123456".
@@ -83,9 +86,14 @@ Cuerpo: `{ "canal": "whatsapp", "otp": "123456" }`
   "token": "<permiso firmado>",
   "expira_en": 1800,
   "datos": { "tipo_doc": "DNI", "documento": "45678912", "correo": "maria@correo.com", "telefono": "987654321" },
-  "respuesta": { "asistencia": "si", "edad": "36", "alergias": "Vegetariana", "mensaje": "¡Felicidades!" }
+  "respuesta": { "asistencia": "si", "edad": "36", "alergias": "Vegetariana", "mensaje": "¡Felicidades!" },
+  "pases_extra": 2
 }
 ```
+
+- `pases_extra` **(07/12/2026)**: entero ≥ 0, pases extra asignados. También llega en el `200` de `POST …/datos/`; no
+  en el `GET` público ni en los `409` de `/api/respuestas/`. El frontend lo muestra en "Tus datos" solo si confirmó
+  `"si"` (también 0); si no llega, no muestra el renglón.
 
 - `datos.telefono` trae 9 dígitos sin `+51`. Un número de otro país llega en E.164 (`+1...`).
 - `datos.tipo_doc` y `datos.documento` son `null` si el anfitrión no cargó el documento.
