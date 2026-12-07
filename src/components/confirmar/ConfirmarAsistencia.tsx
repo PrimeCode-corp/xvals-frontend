@@ -1172,6 +1172,10 @@ function Formulario({ onReservado, pc = false }: { onReservado?: (alto: number) 
                 {apellidosFicha && <Renglon etiqueta="Apellidos" valor={apellidosFicha} />}
                 {verificada.datos.tipo_doc && verificada.datos.documento && <Renglon etiqueta={verificada.datos.tipo_doc} valor={verificada.datos.documento} />}
                 {detalle?.edad && <Renglon etiqueta="Edad" valor={`${detalle.edad} años`} />}
+                {/* Pases extra (también 0): solo si asiste y el backend los manda (uno anterior no; entonces no va) */}
+                {respondida === 'si' && typeof verificada.pases_extra === 'number' && (
+                  <Renglon etiqueta="Pases extra" valor={String(verificada.pases_extra)} />
+                )}
                 {verificada.datos.correo && <Renglon etiqueta="Correo" valor={verificada.datos.correo} />}
                 {verificada.datos.telefono && (
                   <Renglon etiqueta="Teléfono" valor={telefonoVisible(verificada.datos.telefono)} />

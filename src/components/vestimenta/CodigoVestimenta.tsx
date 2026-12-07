@@ -81,10 +81,10 @@ const CAIDA_TRAJE = 0.75
 const CAIDA_VESTIDO = 0.95
 const DESTELLO_PRENDA = 0.42
 /**
- * Cuándo aparece el botón (s desde que la sección entra en pantalla): cuando ya se vio "Evita estos colores",
- * al terminar de caer la última muestra (vPop dura 0.6s).
+ * Cuándo aparece el botón (s desde que la sección entra en pantalla): con "Evita estos colores" ya a la vista,
+ * cuando empieza a caer la última muestra.
  */
-const INICIO_BOTON = DEMORA_TENDAL + RETRASO_COLORES[RETRASO_COLORES.length - 1] + 0.6 + 0.2
+const INICIO_BOTON = DEMORA_TENDAL + RETRASO_COLORES[RETRASO_COLORES.length - 1]
 
 const SOMBRA_PRENDA = 'drop-shadow(0 10px 10px rgba(110,40,70,.18))'
 
@@ -113,7 +113,8 @@ function useSonidos(visto: boolean, enPantalla: RefObject<boolean>) {
     en(CAIDA_TRAJE + DESTELLO_PRENDA, () => centelleo({ pan: -0.2 }))
     en(CAIDA_VESTIDO + DESTELLO_PRENDA, () => centelleo({ pan: 0.15 }))
     RETRASO_COLORES.forEach((retraso, i) => en(retraso + 0.36, () => alfiler({ pan: (i - 1.5) / 4 })))
-    a(INICIO_BOTON + 0.2, () => campanitaBoton())
+    // El botón sube (hRise: 1.1s) mientras cae la última muestra: su campanita espera al último alfiler (+0.36).
+    a(INICIO_BOTON + 0.5, () => campanitaBoton())
     return () => {
       timers.forEach((t) => window.clearTimeout(t))
     }
