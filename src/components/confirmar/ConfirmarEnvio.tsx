@@ -30,6 +30,16 @@ const BOTON_SECUNDARIO =
 const ENLACE =
   'cursor-pointer border-0 bg-transparent p-0 font-cormorant text-[15px] font-bold text-[#9E3561] underline underline-offset-2 disabled:cursor-default disabled:text-[#B79AA7] disabled:no-underline'
 
+/**
+ * Dígitos recién escritos o pegados en una casilla, sin el que ya tenía (`previo`). `fin` es el cursor, que queda
+ * justo después de lo insertado. Si lo insertado reemplazó al dígito anterior (estaba seleccionado), es todo el valor.
+ */
+function digitosInsertados(valor: string, fin: number, previo: string): string {
+  const n = valor.length - previo.length
+  const sinPrevio = previo && n > 0 && fin >= n && valor.slice(0, fin - n) + valor.slice(fin) === previo
+  return (sinPrevio ? valor.slice(fin - n, fin) : valor).replace(/\D/g, '')
+}
+
 /** Seis casillas para el código: avanza sola, acepta pegar el código completo y retrocede al borrar. */
 function CasillasOtp({ valor, onCambio, invalido, describedBy }: { valor: string; onCambio: (v: string) => void; invalido: boolean; describedBy?: string }) {
   const refs = useRef<(HTMLInputElement | null)[]>([])
@@ -60,20 +70,24 @@ function CasillasOtp({ valor, onCambio, invalido, describedBy }: { valor: string
   return (
     <div className="mx-auto flex w-full max-w-[336px] justify-center gap-2 max-sm:gap-1.5" role="group" aria-label="Código de verificación">
       {digitos.map((d, i) => (
-        <input key={i} ref={(el) => { refs.current[i] = el }} value={d.trim()} inputMode="numeric" maxLength={2}
+        <input key={i} ref={(el) => { refs.current[i] = el }} value={d.trim()} inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'} aria-label={`Dígito ${i + 1}`} aria-invalid={invalido || undefined} aria-describedby={describedBy}
           className="xf-input h-12! w-12! min-w-0 p-0! text-center text-[24px]! font-bold! max-sm:w-auto! max-sm:flex-1 max-sm:max-w-12"
           onKeyDown={tecla(i)} onPaste={pegar}
           onChange={(e) => {
-            const nuevos = e.currentTarget.value.replace(/\D/g, '')
-            if (!nuevos) {
+            const { value, selectionStart } = e.currentTarget
+            if (!/\d/.test(value)) {
               const arr = [...digitos]
               arr[i] = ' '
               onCambio(arr.join('').trimEnd())
               return
             }
-            // Si escribió sobre un dígito, queda el último tecleado; si el autocompletado trae el código entero, se reparte.
-            poner(i, nuevos.length >= LARGO_OTP ? nuevos.slice(0, LARGO_OTP) : nuevos.slice(-1))
+            // Sin `maxLength`: el teclado de Android pega el código (el chip del portapapeles, tras "Copiar código" en la
+            // notificación) como texto escrito, sin evento `paste`; con un tope de 2 llegaban solo los dos primeros dígitos.
+            const nuevos = digitosInsertados(value, selectionStart ?? value.length, d.trim())
+            if (!nuevos) return // escribió algo que no es un dígito: la casilla queda como estaba
+            // El código entero (pegado o autocompletado) se reparte desde la primera casilla; lo demás, desde esta.
+            poner(nuevos.length >= LARGO_OTP ? 0 : i, nuevos.slice(0, LARGO_OTP))
           }} />
       ))}
     </div>
