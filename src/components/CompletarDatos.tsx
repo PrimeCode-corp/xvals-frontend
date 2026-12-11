@@ -245,15 +245,18 @@ function Tarjeta() {
             // Respondió que no asistirá: no se le piden datos. Si cambia de opinión, confirma desde la invitación.
             <>
               <p className={texto}>Registramos que no podrás asistir, así que no necesitamos más datos. ¡Gracias por avisarnos!</p>
-              <p className="m-0 max-w-[400px] font-cormorant text-[15.5px] leading-snug text-[#8A5A6E] italic">
-                Si cambias de opinión, puedes confirmar tu asistencia desde tu invitación.
-              </p>
+              {/* Pasada la fecha límite ya no puede cambiar su respuesta: no se le ofrece */}
+              {!inv.respuestasCerradas && (
+                <p className="m-0 max-w-[400px] font-cormorant text-[15.5px] leading-snug text-[#8A5A6E] italic">
+                  Si cambias de opinión, puedes confirmar tu asistencia desde tu invitación.
+                </p>
+              )}
             </>
           ) : (
             <p className={texto}>No te falta ningún dato. ¡Gracias! Puedes volver a tu invitación.</p>
           )}
           <div className="xf-botones flex flex-wrap items-center justify-center gap-3">
-            {noAsiste && <a href={enlaceConfirmar(codigo)} className={BOTON_SECUNDARIO}>Confirmar asistencia</a>}
+            {noAsiste && !inv.respuestasCerradas && <a href={enlaceConfirmar(codigo)} className={BOTON_SECUNDARIO}>Confirmar asistencia</a>}
             {verInvitacion}
           </div>
         </div>

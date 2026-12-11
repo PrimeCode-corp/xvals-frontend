@@ -1,5 +1,6 @@
 import { QUINCEANERA, SOPORTE } from '../datos'
 import type { EstadoInvitado } from '../invitacion'
+import { textoFechaLimite } from '../fecha-limite'
 import { Brillo, Destello, SimbolosSvg } from './hero/Decor'
 import { img } from './hero/assets'
 import './hero/hero.css'
@@ -7,8 +8,11 @@ import './confirmar/confirmar.css'
 import { conf } from './confirmar/assets'
 import { BotonSoporte } from './confirmar/BotonSoporte'
 
-/** Por qué no se abre: enlace sin código válido o invitación bloqueada por datos incompletos. */
-type Motivo = Extract<EstadoInvitado, { estado: 'sin-datos' }>['motivo'] | 'bloqueada'
+/**
+ * Por qué no se abre: enlace sin código válido, invitación bloqueada por datos incompletos o expirada (pasó la fecha
+ * límite para responder sin que respondiera).
+ */
+type Motivo = Extract<EstadoInvitado, { estado: 'sin-datos' }>['motivo'] | 'bloqueada' | 'expirada'
 
 const TEXTOS: Record<Motivo, { titulo: string; texto: string }> = {
   'sin-codigo': {
@@ -32,6 +36,11 @@ const TEXTOS: Record<Motivo, { titulo: string; texto: string }> = {
     titulo: 'Tu invitación aún no está lista',
     texto: 'Estamos terminando de preparar tus datos. Vuelve a intentarlo más tarde o escríbenos.',
   },
+  // Pasó la fecha límite sin responder (el texto con la fecha se arma abajo; este es sin fecha legible).
+  expirada: {
+    titulo: 'Tu invitación expiró',
+    texto: 'El plazo para responder esta invitación ya terminó. Si crees que es un error, escríbenos.',
+  },
 }
 
 const DESTELLOS: [string, string, number, string, string][] = [
@@ -43,11 +52,17 @@ const DESTELLOS: [string, string, number, string, string][] = [
 ]
 
 /** Pantalla que reemplaza a la invitación cuando el enlace no trae un código válido. */
-export function ErrorInvitacion({ motivo }: { motivo: Motivo }) {
-  const { titulo, texto } = TEXTOS[motivo]
+export function ErrorInvitacion({ motivo, fechaLimite }: { motivo: Motivo; /** Con `expirada`: la fecha límite (ISO). */ fechaLimite?: string }) {
+  const fecha = motivo === 'expirada' ? textoFechaLimite(fechaLimite) : null
+  const { titulo } = TEXTOS[motivo]
+  const texto = fecha
+    ? `Tu invitación expiró el ${fecha}, así que ya no es posible responderla. Si crees que es un error, escríbenos.`
+    : TEXTOS[motivo].texto
   const mensaje = motivo === 'bloqueada'
     ? `Hola, mi invitación a los XV años de ${QUINCEANERA.nombre} dice que aún no está lista. Mi enlace es: ${window.location.href}`
-    : `Hola, no puedo abrir mi invitación a los XV años de ${QUINCEANERA.nombre}. Mi enlace es: ${window.location.href}`
+    : motivo === 'expirada'
+      ? `Hola, mi invitación a los XV años de ${QUINCEANERA.nombre} dice que expiró${fecha ? ` el ${fecha}` : ''} y no pude responder. Mi enlace es: ${window.location.href}`
+      : `Hola, no puedo abrir mi invitación a los XV años de ${QUINCEANERA.nombre}. Mi enlace es: ${window.location.href}`
   const soporte = `https://wa.me/${SOPORTE.whatsapp}?text=${encodeURIComponent(mensaje)}`
   const esquina = (transform: string, pos: string) => (
     <img src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute size-10 ${pos}`} style={{ transform }} />
@@ -68,7 +83,7 @@ export function ErrorInvitacion({ motivo }: { motivo: Motivo }) {
         ))}
       </div>
 
-      <section role={motivo === 'bloqueada' ? 'status' : 'alert'} aria-labelledby="error-titulo"
+      <section role={motivo === 'bloqueada' || motivo === 'expirada' ? 'status' : 'alert'} aria-labelledby="error-titulo"
         className="relative w-full max-w-[500px] rounded-[8px] border-[1.5px] border-[#E7B7C7] px-10 pt-9 pb-8 text-center shadow-[0_22px_46px_rgba(110,40,70,0.22),inset_0_0_0_1px_rgba(255,255,255,0.8)]"
         style={{ background: 'linear-gradient(180deg, rgba(255,251,246,.97), rgba(255,244,240,.95))', animation: 'hRise .9s ease both' }}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-[4px] border border-[rgba(201,138,162,0.55)]" />
