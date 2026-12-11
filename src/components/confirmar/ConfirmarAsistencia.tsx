@@ -53,9 +53,12 @@ import {
   enlaceDatos,
   nombreInvitado
 } from '../../invitacion';
+import { textoFechaLimite } from '../../fecha-limite';
 import {
   actualizarFaltantes,
   marcarBloqueo,
+  marcarPlazoVencido,
+  marcarRespuesta,
   useCodigoInvitacion,
   useEstadoInvitado,
   useInvitado
@@ -66,6 +69,7 @@ import {
   ErrorApi,
   datosFaltantes,
   enviarRespuesta,
+  esPlazoVencido,
   leerDetalle,
   type Canal,
   type DatoFaltante,
@@ -1139,6 +1143,26 @@ function Formulario({
       v.token
     );
   };
+  /**
+   * 410 `plazo_vencido` al enviar: se cierran los modales de responder y, si estaba en el formulario (p. ej.
+   * "¡Sí podré asistir!" tras un "no"), vuelve a la tarjeta de su respuesta registrada (sin respuesta, App ya muestra
+   * "Tu invitación expiró" y esto no se ve).
+   */
+  const cerrarPorPlazo = () => {
+    setConfirmarNo(null);
+    setPorEnviar(null);
+    setReverificar(null);
+    setReconfirmar(false);
+    setVerTutor(false);
+    const registrada = inv.respuesta?.asistencia;
+    if (!registrada) return;
+    setRespondida((r) => r ?? registrada);
+    setAsiste(null);
+    setLazo('atado');
+    setErrores({});
+    setFaltan(false);
+    setErrorEnvio(null);
+  };
   const registrar = async (
     datos: Record<string, FormDataEntryValue>,
     token: string
@@ -1176,6 +1200,8 @@ function Formulario({
       if (r?.confirmacion?.enviada) recordarCanal(r.confirmacion.canal);
       setEstado('enviado');
       setRespondida(respuesta.asistencia);
+      // También en el estado global: pasado el plazo, quien respondió ve su respuesta (no el aviso de expirada).
+      marcarRespuesta(respuesta.asistencia);
       recordarNombre(respuesta);
       // Datos que le faltaban y acaba de enviar: ya no se piden y la tarjeta de sus datos los muestra.
       const enviados = DATOS_FALTANTES.filter((d) => respuesta[d]);
@@ -1218,7 +1244,13 @@ function Formulario({
       respuestaEnviada();
     } catch (e) {
       setEstado('editando');
-      if (e instanceof ErrorApi && e.status === 401) {
+      if (esPlazoVencido(e)) {
+        // Pasó la fecha límite con la página abierta: el servidor no guardó nada. No es un error: la página pasa al
+        // estado cerrado (sin respuesta: el aviso "Tu invitación expiró"; con respuesta, la vuelve a mostrar sin
+        // ofrecer cambiarla; vea el efecto de `cerradas`).
+        marcarPlazoVencido(e.datos);
+        cerrarPorPlazo();
+      } else if (e instanceof ErrorApi && e.status === 401) {
         // Permiso usado o vencido: se vuelve a la pantalla del código con lo que ya escribió, y al verificar se
         // reenvía la misma respuesta.
         setVerificacion(null);
@@ -1270,6 +1302,7 @@ function Formulario({
       ) {
         // Ya estaba confirmada (p. ej. confirmó desde otro dispositivo): no es un error, se muestra como confirmada.
         setRespondida('si');
+        marcarRespuesta('si');
         // Django manda lo vigente (la confirmación de ese otro dispositivo); sin ella, se ve al verificar.
         setDetalle(leerDetalle(e.datos.respuesta));
         recordarNombre(respuesta);
@@ -1879,6 +1912,22 @@ function Formulario({
     </div>
   );
 
+  /**
+   * Respuestas cerradas por el servidor (pasó la fecha límite: `respuestas_cerradas` o un 410 `plazo_vencido`). Aquí
+   * solo llega quien ya respondió (sin respuesta, App muestra "Tu invitación expiró"): ve su respuesta, sus datos y
+   * "Completar mis datos", pero ya no "No podré asistir" ni "¡Sí podré asistir!".
+   */
+  const cerradas = !!inv.respuestasCerradas;
+  const fechaCierre = textoFechaLimite(inv.fechaLimiteRespuesta);
+  /** En lugar de los botones que cambian la respuesta, una vez cerrado el plazo. */
+  const notaPlazo = (
+    <p className='xh-nota m-0 mt-2 max-w-95 font-cormorant text-[15px] leading-snug text-[#7A5566] italic'>
+      {fechaCierre
+        ? `El plazo para cambiar tu respuesta terminó el ${fechaCierre}.`
+        : 'El plazo para cambiar tu respuesta ya terminó.'}
+    </p>
+  );
+
   return (
     <form
       ref={formulario}
@@ -2078,7 +2127,8 @@ function Formulario({
 
           {/* Dijo que no: "¡Sí podré asistir!". Si ya tiene datos registrados pide el código y confirma (sin formulario);
               si nunca los dio, abre el formulario con «¡Ahí estaré!» ya elegido, sin código hasta enviarlo. */}
-          {respondida === 'no' && (
+          {cerradas && notaPlazo}
+          {respondida === 'no' && !cerradas && (
             <div className='mt-2 flex flex-col items-center gap-1.5'>
               <button
                 type='button'
@@ -2105,7 +2155,7 @@ function Formulario({
             </div>
           )}
           {/* Ya confirmó pero ya no podrá ir: confirma en el modal y se verifica con código si su verificación venció */}
-          {respondida === 'si' && (
+          {respondida === 'si' && !cerradas && (
             // Mismo botón rosa que "¡Sí podré asistir!" (el de quien dijo que no)
             <button
               type='button'

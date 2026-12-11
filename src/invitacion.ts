@@ -44,6 +44,13 @@ export type DatosInvitado = {
    * respuesta vigente sea "no") o, si el backend aún no lo manda, `datos_faltantes`.
    */
   datosFaltantesSiAsiste?: DatoFaltante[]
+  /** Fecha límite para responder (ISO con el desfase del evento, `fecha_limite_respuesta`); ausente = sin límite. */
+  fechaLimiteRespuesta?: string
+  /**
+   * El servidor cerró las respuestas públicas (`respuestas_cerradas`, o un 410 `plazo_vencido`). Sin respuesta: aviso
+   * "Tu invitación expiró" en lugar de la invitación. Con respuesta: la ve, pero ya no puede cambiarla.
+   */
+  respuestasCerradas?: boolean
 }
 
 export type EstadoInvitado =
@@ -91,7 +98,7 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
   const codigo = leerCodigo()
   if (!codigo) return { estado: 'sin-datos', motivo: 'sin-codigo' }
   try {
-    const { invitado: i, contacto, respuesta, datos_registrados, canal_preferido, campos, campos_obligatorios, datos_faltantes, datos_faltantes_si_asiste, datos_opcionales, bloqueada } = await obtenerInvitacion(codigo)
+    const { invitado: i, contacto, respuesta, datos_registrados, canal_preferido, campos, campos_obligatorios, datos_faltantes, datos_faltantes_si_asiste, datos_opcionales, bloqueada, fecha_limite_respuesta, respuestas_cerradas } = await obtenerInvitacion(codigo)
     return {
       estado: 'listo',
       codigo,
@@ -113,6 +120,8 @@ export const lectura: Promise<EstadoInvitado> = (async () => {
         datosFaltantes: datosFaltantes(datos_faltantes),
         datosFaltantesSiAsiste: datosFaltantes(Array.isArray(datos_faltantes_si_asiste) ? datos_faltantes_si_asiste : datos_faltantes),
         datosOpcionales: datosFaltantes(datos_opcionales),
+        fechaLimiteRespuesta: typeof fecha_limite_respuesta === 'string' && fecha_limite_respuesta ? fecha_limite_respuesta : undefined,
+        respuestasCerradas: respuestas_cerradas === true || undefined,
       },
     }
   } catch (e) {

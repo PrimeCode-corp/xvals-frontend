@@ -12,6 +12,7 @@
  */
 
 import { API_SIMULADA, ErrorApi } from './config/entorno'
+import { textoFechaLimite } from './fecha-limite'
 
 /** El cliente Axios se carga en la primera llamada real (no hace falta para mostrar la invitación). */
 const cliente = () => import('./config/axios').then((m) => m.cliente)
@@ -97,6 +98,18 @@ export type InvitacionApi = {
    */
   bloqueada?: boolean
   motivo_bloqueo?: 'datos_incompletos' | null
+  /**
+   * Fecha límite para responder, configurada en el panel: ISO 8601 con el desfase de la zona del evento
+   * ("2026-12-20T18:00:00-05:00"), o null sin límite. Se muestra tal como viene escrita (vea fecha-limite.ts).
+   * Ausente (backend anterior) = sin límite.
+   */
+  fecha_limite_respuesta?: string | null
+  /**
+   * El servidor ya cerró las respuestas públicas (pasó la fecha límite): ni "si" ni "no". Lo calcula Django; no se
+   * deduce del reloj del teléfono. Quien no respondió ve "Tu invitación expiró"; quien respondió ve su respuesta sin
+   * poder cambiarla. Ausente = abiertas.
+   */
+  respuestas_cerradas?: boolean
 }
 
 /** Detalle de la respuesta registrada (solo tras verificar). */
@@ -151,6 +164,9 @@ export type VerificacionApi = {
   datos_faltantes_si_asiste?: DatoFaltante[]
   /** Pases extra asignados al invitado (entero ≥ 0). Ausente (backend anterior) = no se muestra. */
   pases_extra?: number
+  /** Fecha límite y cierre de respuestas, como en el GET de la invitación. */
+  fecha_limite_respuesta?: string | null
+  respuestas_cerradas?: boolean
 }
 
 /** Lo que se envía a `POST /api/invitacion/<codigo>/datos/`: los obligatorios que le faltan y los opcionales que llenó. */
@@ -176,6 +192,9 @@ export type CompletarDatosApi = {
   datos_faltantes_si_asiste?: DatoFaltante[]
   /** Pases extra asignados (como en la verificación). Ausente (backend anterior) = no se muestra. */
   pases_extra?: number
+  /** Fecha límite y cierre de respuestas, como en el GET de la invitación. */
+  fecha_limite_respuesta?: string | null
+  respuestas_cerradas?: boolean
 }
 
 /** Lo que el formulario envía. Los datos de la invitación no se reenvían: Django los tiene por el código. */
@@ -189,6 +208,14 @@ export type RespuestaApi = {
    */
   [campo: string]: string | null
 }
+
+/**
+ * 410 `plazo_vencido`: pasó la fecha límite para responder (`POST /api/respuestas/`, o `…/otp/` de quien aún no
+ * respondió). Trae `fecha_limite_respuesta` y `error` (texto con la fecha). No es el 410 de un código vencido
+ * (`…/otp/verificar/`) ni el del enlace vencido (GET): se distingue por `motivo`.
+ */
+export const esPlazoVencido = (e: unknown): e is ErrorApi =>
+  e instanceof ErrorApi && e.status === 410 && e.datos.motivo === 'plazo_vencido'
 
 /* ── Simulación (hasta tener el backend) ─────────────────────────────── */
 
@@ -269,6 +296,33 @@ const SIM_OBLIGATORIOS = {
   alergias: DEBUG && SIM_PARAMS.has('alergias-obligatorio'),
   mensaje: DEBUG && SIM_PARAMS.has('mensaje-obligatorio'),
 }
+/**
+ * Debug: fecha límite para responder. `&plazo=cerrado` (ya pasó: respuestas cerradas desde el GET),
+ * `&plazo=abierto` (fecha futura: todo como siempre), `&plazo=vence` (el GET dice abierta pero el servidor ya cerró:
+ * el envío, y el código de quien no respondió, dan 410 `plazo_vencido`, como si venciera con la página abierta) y
+ * `&plazo=<segundos>` (vence esos segundos después de abrir, de verdad: prueba la revisión automática al llegar la hora).
+ * Sin el parámetro, sin fecha límite.
+ */
+const SIM_PLAZO = DEBUG ? SIM_PARAMS.get('plazo') : null
+/** ISO 8601 en la hora de Lima (-05:00), como lo manda Django. */
+const isoLima = (ms: number) => `${new Date(ms - 5 * 3600_000).toISOString().slice(0, 19)}-05:00`
+const SIM_LIMITE: string | null =
+  SIM_PLAZO === 'cerrado' ? '2026-12-01T18:00:00-05:00'
+    : SIM_PLAZO === 'abierto' ? '2026-12-20T18:00:00-05:00'
+      // Venció justo al abrir: el GET aún la dio abierta, pero el servidor ya no acepta respuestas.
+      : SIM_PLAZO === 'vence' ? isoLima(Date.now())
+        : SIM_PLAZO && Number(SIM_PLAZO) > 0 ? isoLima(Date.now() + Number(SIM_PLAZO) * 1000)
+          : null
+/** Si el servidor ya cerró las respuestas: en el GET (`vence` aún no) o al recibir un envío (`vence` sí). */
+const simCerrada = (alEnviar: boolean) =>
+  SIM_PLAZO === 'cerrado' || (alEnviar && SIM_PLAZO === 'vence')
+  || (!!SIM_LIMITE && SIM_PLAZO !== 'abierto' && SIM_PLAZO !== 'vence' && Date.now() >= Date.parse(SIM_LIMITE))
+const simPlazo = () => ({ fecha_limite_respuesta: SIM_LIMITE, respuestas_cerradas: simCerrada(false) })
+const simErrorPlazo = () => new ErrorApi(410, {
+  motivo: 'plazo_vencido',
+  error: `El plazo para responder esta invitación venció el ${textoFechaLimite(SIM_LIMITE) ?? '—'}.`,
+  fecha_limite_respuesta: SIM_LIMITE,
+})
 const leer = (clave: string): RespuestaApi | null => {
   try { return JSON.parse(localStorage.getItem(clave) ?? 'null') as RespuestaApi | null } catch { return null }
 }
@@ -411,10 +465,13 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       datos_registrados: !!leer(CLAVE_SIM_SI),
       // Sin preferencia guardada, el canal con el que verificó su última respuesta.
       canal_preferido: guardada ? ((localStorage.getItem(CLAVE_SIM_CANAL) as Canal | null) ?? guardada.verificado_por ?? null) : null,
+      ...simPlazo(),
     } as T
   }
   if (paso === 'otp' && !accion) {
     const pedido = (cuerpo as { canal: Canal }).canal
+    // Pasada la fecha límite, quien no respondió ya no recibe códigos (quien respondió sí: ver o completar sus datos).
+    if (simCerrada(true) && !guardada) throw simErrorPlazo()
     const ahora = Date.now()
     // Espera por canal (se evalúa primero, como Django): repetir el mismo antes de 30 s; el otro canal sale de
     // inmediato. Un envío fallido (502) también cuenta para su canal; el simulador no falla, así que no se da aquí.
@@ -459,6 +516,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       datos_opcionales: simOpcionales(),
       ...simBloqueo(),
       ...SIM_PASES,
+      ...simPlazo(),
     } as T
   }
   // POST /api/invitacion/<codigo>/datos/: mismo permiso que /respuestas/, pero no lo consume.
@@ -479,7 +537,7 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       if (Object.keys(errores).length) throw new ErrorApi(400, { error: 'Revisa los datos marcados.', errores })
       completados = simGuardarDatos(datos, faltan)
     }
-    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), datos_opcionales: simOpcionales(), ...simBloqueo(), ...SIM_PASES } as T
+    return { completados, datos: simDatosVerificados(), respuesta: simDetalle(guardada), datos_faltantes: simFaltantes(), datos_faltantes_si_asiste: simFaltantesReales(), datos_opcionales: simOpcionales(), ...simBloqueo(), ...SIM_PASES, ...simPlazo() } as T
   }
   // POST /api/respuestas/
   // El permiso del código sirve para una sola respuesta: para cambiarla hay que verificar otra vez.
@@ -490,6 +548,8 @@ async function simular<T>(metodo: string, ruta: string, cuerpo?: unknown): Promi
       contacto: simContacto(),
     })
   }
+  // Pasada la fecha límite: 410 para cualquier respuesta ("si" o "no"), sin guardar nada.
+  if (simCerrada(true)) throw simErrorPlazo()
   // Bloqueada por datos incompletos: 409 sin consumir el permiso (se completan en /datos/).
   if (simBloqueo().bloqueada) {
     throw new ErrorApi(409, { motivo: 'datos_incompletos', error: 'Completa tus datos antes de responder.', datos_faltantes: simFaltantes() })

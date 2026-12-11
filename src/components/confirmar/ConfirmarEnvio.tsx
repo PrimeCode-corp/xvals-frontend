@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent as KeyboardEventReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { API_SIMULADA, ErrorApi, OTP_PRUEBA, enviarOtp, verificarOtp, type Canal, type VerificacionApi } from '../../api'
+import { API_SIMULADA, ErrorApi, OTP_PRUEBA, enviarOtp, esPlazoVencido, verificarOtp, type Canal, type VerificacionApi } from '../../api'
 import { QUINCEANERA } from '../../datos'
 import { BotonSoporte } from './BotonSoporte'
 import { enlaceSoporte } from './soporte'
 import { nombreInvitado } from '../../invitacion'
-import { useInvitado } from '../../store/invitado'
+import { marcarPlazoVencido, useInvitado } from '../../store/invitado'
 import { img } from '../hero/assets'
 import { conf } from './assets'
 import { Brillo } from '../hero/Decor'
@@ -195,6 +195,13 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
       onCanal?.(medio)
       setPaso('codigo')
     } catch (e) {
+      if (esPlazoVencido(e)) {
+        // Pasó la fecha límite (quien no respondió ya no recibe códigos): no es un error del envío. Se cierra el modal
+        // y la página pasa al estado cerrado (sin respuesta: el aviso "Tu invitación expiró").
+        marcarPlazoVencido(e.datos)
+        onVolver()
+        return
+      }
       const st = e instanceof ErrorApi ? e.status : 0
       const segundos = st === 429 ? Number((e as ErrorApi).datos.reenviar_en) || 0 : 0
       const motivo = st === 429 ? (e as ErrorApi).datos.motivo : undefined
@@ -256,6 +263,12 @@ export function ModalConfirmarEnvio({ modo = 'enviar', canal: canalElegido, onCa
       const st = e instanceof ErrorApi ? e.status : 0
       const quedan = e instanceof ErrorApi ? Number(e.datos.intentos_restantes) : NaN
       setOtp('')
+      // El 410 de verificar es "el código venció"; uno con `motivo: plazo_vencido` sería el cierre de respuestas.
+      if (esPlazoVencido(e)) {
+        marcarPlazoVencido(e.datos)
+        onVolver()
+        return
+      }
       if (st === 400) setError(quedan > 0 ? `Código incorrecto. Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}.` : 'Código incorrecto.')
       else if (st === 410) setError('El código venció o ya no es válido. Pide uno nuevo.')
       else if (st === 429) setError('Agotaste los intentos. Pide un código nuevo.')
