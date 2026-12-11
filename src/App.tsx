@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Entrada } from './components/hero/Entrada'
 import { iniciarAudio, prepararAudio } from './components/hero/sonidos'
-import { decodificarMusica, precargarMusica } from './components/hero/musica'
+import { decodificarMusica, detenerMusica, precargarMusica } from './components/hero/musica'
 import { precargarImagenesHero } from './components/hero/assets'
 import { SIN_ENTRADA, SOLO_DATOS, nombreInvitado } from './invitacion'
 import { useEstadoInvitado } from './store/invitado'
@@ -48,7 +48,9 @@ function App() {
   // de la apertura), el velo dice "Preparando tu invitación…" y la escena arranca sola al terminar
   // (o a los ESPERA_MAXIMA_MS: con mala señal no se queda trabada). La música no se espera.
   // Bloqueada por datos incompletos: no se abre (ni se descarga la escena); solo /datos funciona.
-  const valida = invitado.estado === 'listo' && !invitado.datos.bloqueada
+  // Expirada (pasó la fecha límite y no respondió): tampoco, en ninguna vista. Quien respondió sí la abre.
+  const expirada = invitado.estado === 'listo' && !!invitado.datos.respuestasCerradas && !invitado.datos.respuesta
+  const valida = invitado.estado === 'listo' && !invitado.datos.bloqueada && !expirada
   // Avance: cada imagen del hero es un paso y el código de las secciones, otro (si no, la barra podía
   // quedarse llena esperándolo).
   const [imagenesHechas, setImagenesHechas] = useState({ hechas: 0, total: 0 })
@@ -83,6 +85,10 @@ function App() {
       ;(window.cancelIdleCallback ?? window.clearTimeout)(r)
     }
   }, [valida])
+  // Si expira con la página abierta (410 `plazo_vencido` de quien no respondió), la escena se va: su música también.
+  useEffect(() => {
+    if (expirada) detenerMusica()
+  }, [expirada])
   const [cargaMinima, setCargaMinima] = useState(() => performance.now() >= CARGA_MINIMA_MS)
   useEffect(() => {
     if (cargaMinima) return
@@ -122,6 +128,8 @@ function App() {
   // Sin un código válido no se muestra la invitación.
   if (!css || !cargaMinima || (esperandoDatos && !adelantada)) return <CargandoInvitacion />
   if (invitado.estado === 'sin-datos') return <ErrorInvitacion motivo={invitado.motivo} />
+  // Pasó la fecha límite sin que respondiera: "Tu invitación expiró el …" en todas las vistas (también /datos).
+  if (expirada) return <ErrorInvitacion motivo="expirada" fechaLimite={invitado.datos.fechaLimiteRespuesta} />
   // Datos incompletos: aviso amable en la invitación y en /confirmar; /datos sí abre, para completarlos.
   if (invitado.estado === 'listo' && invitado.datos.bloqueada && !SOLO_DATOS) return <ErrorInvitacion motivo="bloqueada" />
   if (SIN_ENTRADA) {

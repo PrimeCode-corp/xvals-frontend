@@ -249,6 +249,10 @@ Lo mínimo para mostrar la invitación. **No devuelve DNI, correo ni teléfono c
   respuestas traen `bloqueada`; con `false` la invitación vuelve a abrir. `POST /api/respuestas/` de un invitado
   bloqueado responde **409** `{"motivo": "datos_incompletos", "error", "datos_faltantes"}` sin consumir el permiso: el
   frontend pasa al mismo aviso.
+- `fecha_limite_respuesta` / `respuestas_cerradas` (opcionales: si no vienen, no hay límite): fecha límite para
+  responder, **una para todo el evento**, configurable en el panel. `fecha_limite_respuesta` es `null` o ISO 8601 con
+  el desfase de la zona del evento (`"2026-12-20T18:00:00-05:00"`); `respuestas_cerradas` (bool) lo calcula el
+  servidor. Ver **5.6**. El GET sigue respondiendo **200** después de la fecha (el 410 es solo el del enlace vencido).
 - `contacto.whatsapp` / `contacto.correo` van **enmascarados** (ver 1.3) y son `null` si la invitación no tiene
   ese dato. El frontend solo ofrece los canales que no sean `null` (si hay uno solo, lo preselecciona); si ambos son
   `null`, pide escribir a soporte.
@@ -292,6 +296,10 @@ Cuerpo:
   `reenviar_en` puede ser de minutos; el frontend bloquea **ambos** canales.
 - Sin `motivo` (backend anterior): el frontend trata la espera como compartida por los dos canales.
 - En el 200, `reenviar_en` es la espera del canal pedido.
+
+**410** `{"motivo": "plazo_vencido", "error": "<texto con fecha y hora>", "fecha_limite_respuesta": "…"}` — pasó la
+fecha límite y el invitado **no** tiene respuesta: no se envía código (ver 5.6). Con respuesta registrada el OTP
+funciona igual que siempre (ver sus datos, completar datos).
 
 Reglas:
 
@@ -438,6 +446,7 @@ No asistirá (también pasa por el OTP):
 | **401** | Falta el token o venció. | Avisa y, al reintentar, vuelve a pedir el OTP. |
 | **404 / 410** | Código inválido, anulado o vencido. | Igual que 400. |
 | **409** | Envía `"si"` y la respuesta vigente ya es `"si"`. | Igual que 400. |
+| **410** `plazo_vencido` | Pasó la fecha límite (cualquier respuesta, `"si"` o `"no"`). No guarda nada. | Pasa al estado cerrado (ver 5.6); no lo muestra como error. |
 
 Cuerpo del **201**: `{ "success": true, "otp_vigente": false, "confirmacion": { "canal": "correo", "enviada": true },
 "respuesta": { "asistencia": "si", "edad": "17", "alergias": "Ninguna", "mensaje": "¡Felicidades!" } }`.
@@ -484,6 +493,47 @@ En `POST /api/respuestas/`, un `"si"` con formulario (con `edad`) **exige** los 
 `datos_faltantes_si_asiste` (400 con `errores.<campo>`, sin consumir el permiso; el frontend lo marca en su campo) y
 acepta sin exigir los de `datos_opcionales`. El `"no"` y el `"si"` rápido los aceptan sin exigirlos.
 
+### 5.6 Fecha límite para responder
+
+Configurable en el panel: una sola fecha y hora para todo el evento; sin fecha, todo funciona como antes. Pasada la
+fecha se cierra **toda** respuesta pública (ni `"si"` ni `"no"`); el anfitrión puede seguir registrando respuestas
+manualmente desde el panel.
+
+Contrato:
+
+- `GET /api/invitacion/<codigo>/`, la verificación del OTP (`otp/verificar/`) y `POST …/datos/` traen `fecha_limite_respuesta`
+  (`null` o ISO 8601 con el desfase del evento) y `respuestas_cerradas` (bool, calculado por el servidor). Ausentes
+  (backend anterior) = sin límite; sin fecha llegan `null` y `false`. El GET responde 200 también después de la fecha.
+- `POST /api/respuestas/` después de la fecha → **410** `{"motivo": "plazo_vencido", "error": "<texto con fecha y
+  hora>", "fecha_limite_respuesta"}`. No guarda nada. Django valida la fecha aunque alguien llegue al formulario.
+  Orden: permiso (401) → plazo (410) → formulario (400) → al guardar, otra vez el plazo antes del 409 "ya confirmada"
+  (un confirmado que reenvía `"si"` pasada la hora recibe 410, no 409). Ejemplo de `error`: "El plazo para responder
+  esta invitación venció el domingo 20 de diciembre de 2026 a las 6:00 p. m." (el frontend no lo muestra: arma su
+  propio texto con `fecha_limite_respuesta`).
+- `POST …/otp/` después de la fecha para un invitado **sin** respuesta → el mismo **410**, sin enviar código. Con
+  respuesta registrada, el OTP funciona como siempre.
+- `…/datos/`, `otp/verificar/` (salvo las dos claves nuevas) y `permiso/`: sin cambios. A quien el panel le limpió la
+  respuesta vuelve a contar como sin responder (`respuesta: null`): pasada la fecha ve "Tu invitación expiró".
+
+Qué muestra el frontend (la fecha se escribe en la hora del evento, tal como viene en el ISO, sin convertirla a la del
+teléfono: "20 de diciembre de 2026 a las 6:00 p. m."; `src/fecha-limite.ts`):
+
+1. **Sin respuesta y `respuestas_cerradas: true`**: en lugar de la invitación (vista completa, `/confirmar` y
+   `/datos`), sin descargar la escena, el aviso **"Tu invitación expiró"** / "Tu invitación expiró el … , así que ya no
+   es posible responderla. Si crees que es un error, escríbenos." con el botón de soporte (mensaje prellenado: "…dice
+   que expiró el … y no pude responder").
+2. **Con respuesta `"si"`**: la invitación abre como siempre con su tarjeta "Asistencia confirmada"; en lugar de "No
+   podré asistir", la nota "El plazo para cambiar tu respuesta terminó el …". "Ver mis datos" y "Completar mis datos"
+   siguen funcionando.
+3. **Con respuesta `"no"`**: igual, sin "¡Sí podré asistir!" (misma nota). En `/datos`, sin "Confirmar asistencia".
+4. **Vence con la página abierta**: manda el servidor. Un 410 `plazo_vencido` (al enviar la respuesta o al pedir el
+   código) pasa al estado 1, 2 o 3 con la `fecha_limite_respuesta` del error; no se muestra como error ni como "el
+   código venció" (el 410 de `otp/verificar/` sin ese `motivo` sigue siendo "El código venció"). Además, si la fecha
+   llega con la página abierta (según el reloj del teléfono), el frontend vuelve a pedir el GET y aplica el
+   `respuestas_cerradas` que diga el servidor; el reloj del teléfono nunca decide el cierre por sí solo.
+
+Con `respuestas_cerradas: false` (fecha futura) no cambia nada.
+
 ---
 
 ## 6. Después de guardar (opcional pero esperado)
@@ -526,8 +576,8 @@ Sin barra final. Vacía = API simulada.
 VITE_DEBUG=false
 ```
 
-Solo para pruebas locales (`true` habilita `&reiniciar` en el enlace para borrar la respuesta simulada). En
-producción, `false` o sin definir.
+Solo para pruebas locales (`true` habilita `&reiniciar` en el enlace para borrar la respuesta simulada, y
+`&plazo=cerrado|abierto|vence|<segundos>` para simular la fecha límite de 5.6). En producción, `false` o sin definir.
 
 ---
 
