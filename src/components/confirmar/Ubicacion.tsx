@@ -1,27 +1,32 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { EVENTO } from '../../datos'
+import { EVENTO, type ComoLlegar } from '../../datos'
 import { img } from '../hero/assets'
 import { conf } from './assets'
-import { CALLES, CORTES, DESTINO_XY, DISTANCIA_M, MAPA, NOMBRES_CALLES, ORIGEN_XY, RUTA } from './mapaRuta'
+import { CALLES, CORTES, DESTINO_XY, MAPA, NOMBRES_CALLES, ORIGEN_XY, RUTA } from './mapaRuta'
 import { Brillo } from '../hero/Decor'
 
-/** Coordenadas del local (para "Cómo llegar desde mi ubicación"). */
-const DESTINO_GPS = '-6.4824784,-76.3726891'
 /** Duración de una vuelta de la animación del recorrido (s). */
 const VUELTA = 7
 /** El recorrido avanza en el 75% de la vuelta; el resto queda quieto en el destino. */
 const AVANCE = 0.75
 
-const INDICACIONES = [
-  'Desde Runa (Fonavi), sal a la Av. Lima y avanza de frente.',
-  'Cruza el Jr. Paraíso y sigue de frente por la Av. Lima.',
-]
+/** Grosor por nivel de calle (el mapa cubre unos 3.4 km de ancho). */
+const ANCHO_CALLE = [2.5, 3.5, 5, 6.5, 8]
+/** Ancho de la pastilla con el nombre de un punto (Cinzel 9.5–10 px, en mayúsculas). */
+const anchoEtiqueta = (texto: string) => Math.round(texto.length * 7.6 + 22)
 
-const ANCHO_CALLE = [5, 7, 9, 11, 13]
-
-/** Mapa ilustrado con el recorrido animado desde Runa Fonavi hasta el local. */
-export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
+/**
+ * Mapa ilustrado con el recorrido animado de la primera ruta de `datos` (del punto de referencia al local),
+ * sus pasos resaltados al ritmo del recorrido y un enlace a Google Maps desde la ubicación del invitado.
+ */
+export function ModalUbicacion({ onCerrar, datos }: { onCerrar: () => void; datos: ComoLlegar }) {
+  const { origen, destino } = datos
+  const ruta = datos.rutas[0]
+  const pasos = ruta.pasos
+  const nombreOrigen = (origen.nombreCorto ?? origen.nombre).toUpperCase()
+  const nombreDestino = destino.nombre.toUpperCase()
+  const [anchoOrigen, anchoDestino] = [anchoEtiqueta(nombreOrigen), anchoEtiqueta(nombreDestino)]
   const cerrar = useRef<HTMLButtonElement>(null)
   /** Indicaciones: se marca la activa directo en el DOM (cambia muchas veces por segundo junto al dibujo). */
   const lista = useRef<HTMLDivElement>(null)
@@ -55,19 +60,16 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
         viajero.current.setAttribute('transform', `translate(${pt.x} ${pt.y})`)
       }
       const i = CORTES.findIndex((c) => t < c)
-      const nuevo = t >= 1 ? INDICACIONES.length : i === -1 ? INDICACIONES.length - 1 : i
+      const nuevo = t >= 1 ? pasos.length : i === -1 ? pasos.length - 1 : i
       if (nuevo !== ultimo && lista.current) lista.current.dataset.paso = String((ultimo = nuevo))
       if (!quieto) id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
-  }, [])
-
+  }, [pasos.length])
   const esquina = (transform: string, pos: string) => (
     <img loading="lazy" decoding="async" src={conf.esquinaDorada} alt="" aria-hidden="true" className={`pointer-events-none absolute z-2 size-9 max-sm:size-7 ${pos}`} style={{ transform }} />
   )
-  const minutosPie = Math.max(1, Math.round(DISTANCIA_M / 80))
-  const metros = Math.round(DISTANCIA_M / 50) * 50
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(110,40,70,0.38)] p-4 backdrop-blur-[3px] max-sm:p-2.5" style={{ animation: 'fIn .25s ease both' }}
@@ -84,13 +86,13 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
         <h3 id="ubicacion-titulo" className="m-0 font-pinyon text-[34px] leading-[1.1] font-normal text-[#8E2A55]">Cómo llegar</h3>
         <img loading="lazy" decoding="async" src={img.divisor} alt="" aria-hidden="true" className="mx-auto h-[20px] w-[150px]" />
         <p className="m-0 font-cormorant text-[16.5px] font-semibold text-[#5E2A3F]">
-          {EVENTO.lugar} · {EVENTO.ciudad} <span className="font-normal text-[#8A5A6E] italic">— a unos {metros} m de Runa (Fonavi), unos {minutosPie} min a pie</span>
+          {destino.nombre} · {EVENTO.ciudad} <span className="font-normal text-[#8A5A6E] italic">— a unos {ruta.km} km de {origen.nombre}, unos {ruta.minutos} min en auto</span>
         </p>
 
         {/* Mapa ilustrado */}
         <div className="relative mx-auto mt-3 w-full overflow-hidden rounded-[4px] border border-[#E2C6AF] shadow-[0_8px_18px_rgba(110,60,40,0.12)]"
           style={{ maxWidth: `min(100%, calc((96vh - 250px) * ${(MAPA.ancho / MAPA.alto).toFixed(3)}))` }}>
-          <svg viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} role="img" aria-label={`Mapa del recorrido desde Runa Fonavi hasta ${EVENTO.lugar}`} className="block h-auto w-full">
+          <svg viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} role="img" aria-label={`Mapa del recorrido desde ${origen.nombre} hasta ${destino.nombre}`} className="block h-auto w-full">
             <defs>
               <radialGradient id="mpFondo" cx="50%" cy="45%" r="75%">
                 <stop offset="0" stopColor="#FFFBF3" />
@@ -115,15 +117,16 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
 
             {/* Recorrido: base punteada + trazo que se dibuja */}
             <path d={RUTA} fill="none" stroke="#E8A9BE" strokeWidth="4" strokeDasharray="2 7" strokeLinecap="round" />
-            <path ref={trazo} d={RUTA} fill="none" stroke="#C2577F" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset="1" />
+            <path ref={trazo} d={RUTA} fill="none" stroke="#C2577F" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset="1" />
 
-            {/* Punto de referencia: Runa Fonavi */}
+            {/* Punto de referencia (origen) */}
             <g transform={`translate(${ORIGEN_XY[0]} ${ORIGEN_XY[1]})`} filter="url(#mpSombra)">
               <circle r="9" fill="#FFFDF8" stroke="#B0874A" strokeWidth="2" />
               <circle r="3.6" fill="#B0874A" />
-              <g transform="translate(-12 -14)">
-                <rect x="-92" y="-14" width="98" height="22" rx="11" fill="#FFFDF8" stroke="#D9BE96" />
-                <text x="-43" y="-2.5" textAnchor="middle" dominantBaseline="central" className="font-cinzel" fontSize="9.5" fontWeight="700" letterSpacing=".6" fill="#8A6A3C">RUNA · FONAVI</text>
+              {/* Encima del punto: a los lados pasan la ruta y el borde */}
+              <g transform={`translate(${-anchoOrigen / 2} -26)`}>
+                <rect x="0" y="-11" width={anchoOrigen} height="22" rx="11" fill="#FFFDF8" stroke="#D9BE96" />
+                <text x={anchoOrigen / 2} y="0" textAnchor="middle" dominantBaseline="central" className="font-cinzel" fontSize="9.5" fontWeight="700" letterSpacing=".6" fill="#8A6A3C">{nombreOrigen}</text>
               </g>
             </g>
 
@@ -133,9 +136,10 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
                 <path d="M0 0 C -10 -12 -16 -18 -16 -25 C -16 -31 -11 -35 -6 -35 C -3 -35 -1 -33 0 -31 C 1 -33 3 -35 6 -35 C 11 -35 16 -31 16 -25 C 16 -18 10 -12 0 0 Z"
                   fill="#C2577F" stroke="#FFFDF8" strokeWidth="2" />
               </g>
-              <g transform="translate(14 -26)">
-                <rect x="0" y="-12" width="124" height="24" rx="12" fill="#FFFDF8" stroke="#E2A9BC" />
-                <text x="62" y="0" textAnchor="middle" dominantBaseline="central" className="font-cinzel" fontSize="10" fontWeight="700" letterSpacing=".6" fill="#8E2A55">{EVENTO.lugar.toUpperCase()}</text>
+              {/* A la derecha del corazón: está cerca del borde izquierdo */}
+              <g transform="translate(14 -32)">
+                <rect x="0" y="-12" width={anchoDestino} height="24" rx="12" fill="#FFFDF8" stroke="#E2A9BC" />
+                <text x={anchoDestino / 2} y="0" textAnchor="middle" dominantBaseline="central" className="font-cinzel" fontSize="10" fontWeight="700" letterSpacing=".6" fill="#8E2A55">{nombreDestino}</text>
               </g>
             </g>
 
@@ -152,15 +156,18 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
         {/* Indicaciones, resaltadas al ritmo del recorrido (data-paso lo actualiza el reloj de la animación) */}
         <div ref={lista} data-paso="0" className="mp-pasos">
           <ol className="mx-auto mt-3 mb-0 grid max-w-[640px] list-none grid-cols-2 gap-x-4 p-0 text-left max-sm:grid-cols-1 max-sm:gap-y-1">
-            {INDICACIONES.map((t, i) => (
+            {pasos.map((p, i) => (
               <li key={i} className="flex items-start gap-2 rounded-[4px] px-2 py-1 font-cormorant text-[15px] leading-snug text-[#7A5566] transition-colors duration-300">
                 <span className="mt-px grid size-5 flex-none place-items-center rounded-full bg-[#F4DCE4] font-cinzel text-[10px] font-bold text-[#9E3561] transition-colors duration-300">{i + 1}</span>
-                {t}
+                <span>
+                  {p.texto}
+                  {p.distancia && <span className="text-[#A07C8C] italic"> ({p.distancia})</span>}
+                </span>
               </li>
             ))}
           </ol>
           <p className="mp-llegaste m-0 mt-1.5 font-cormorant text-[15.5px] font-bold text-[#B79AA7] italic transition-colors duration-300">
-            ¡Llegaste! {EVENTO.lugar} queda a tu derecha.
+            ¡Llegaste a {destino.nombre}!
           </p>
         </div>
 
@@ -170,7 +177,7 @@ export function ModalUbicacion({ onCerrar }: { onCerrar: () => void }) {
             className="h-11 cursor-pointer rounded-full border-[1.5px] border-[#E2B3C4] bg-white/80 px-6 font-cinzel text-[12px] font-bold tracking-[.12em] text-[#8E2A55] transition-colors hover:border-[#C2577F]">
             Cerrar
           </button>
-          <a href={`https://www.google.com/maps/dir/?api=1&destination=${DESTINO_GPS}`} target="_blank" rel="noopener noreferrer"
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${destino.lat},${destino.lng}&travelmode=driving`} target="_blank" rel="noopener noreferrer"
             className="xf-btn h-11! px-6! text-[12px]! no-underline max-sm:px-5!"><Brillo />
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-8-8 18-2-8z" /></svg>
             <span className="max-sm:hidden">Cómo llegar desde mi ubicación</span>
