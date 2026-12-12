@@ -25,7 +25,9 @@ const SONIDOS_INTRO: [number, () => void][] = [
   [5100, () => centelleo({ pan: 0.35 })],
 ]
 
-const FLIP_EASE = 'cubic-bezier(0.65, 0.05, 0.25, 1)'
+/** Nombre del local en la página del libro: abre «Cómo llegar» (o Google Maps). */
+const ENLACE_LUGAR = 'inline cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] italic underline decoration-[rgba(158,46,88,0.45)] decoration-dotted underline-offset-[0.4cqh] transition-colors hover:text-[#8E2A55] hover:decoration-solid'
+const FLIP_EASE ='cubic-bezier(0.65, 0.05, 0.25, 1)'
 const ORNAMENTO = 'hue-rotate(-45deg) saturate(0.8) brightness(1.08)'
 
 /** Botón rosado del marco de la tarjeta. */
@@ -208,10 +210,16 @@ function Pagina() {
         </svg>
         <p className="text-[2.3cqh] italic leading-[1.3] animate-[xvRise_1s_ease_2.6s_both]">
           en{' '}
-          <button type="button" onClick={() => setVerMapa(true)} title="Ver cómo llegar"
-            className="inline cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] italic underline decoration-[rgba(158,46,88,0.45)] decoration-dotted underline-offset-[0.4cqh] transition-colors hover:text-[#8E2A55] hover:decoration-solid">
-            {EVENTO.lugar}
-          </button>
+          {/* Con datos de «cómo llegar» abre el modal; sin ellos, Google Maps */}
+          {EVENTO.comoLlegar ? (
+            <button type="button" onClick={() => setVerMapa(true)} title="Ver cómo llegar" className={ENLACE_LUGAR}>
+              {EVENTO.lugar}
+            </button>
+          ) : (
+            <a href={EVENTO.mapa} target="_blank" rel="noopener noreferrer" title="Ver en Google Maps" className={ENLACE_LUGAR}>
+              {EVENTO.lugar}
+            </a>
+          )}
           <br />
           {EVENTO.ciudad}
         </p>
@@ -223,7 +231,7 @@ function Pagina() {
             {EVENTO.vestimenta}
           </span>
         </button>
-        {verMapa && <ModalUbicacion onCerrar={() => setVerMapa(false)} />}
+        {verMapa && EVENTO.comoLlegar && <ModalUbicacion onCerrar={() => setVerMapa(false)} datos={EVENTO.comoLlegar} />}
       </div>
       <p className="absolute right-0 bottom-[2.6cqh] left-0 z-5 text-center font-cinzel text-[1.2cqh] tracking-[0.4cqh] text-oro-claro animate-[xvFade_1s_ease_3s_both]">
         — XV —

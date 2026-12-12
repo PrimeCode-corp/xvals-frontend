@@ -130,10 +130,10 @@ textarea.xf-input{height:auto;min-height:66px;padding:9px 14px;resize:none;line-
 /* El candado se abre y se desvanece hacia arriba */
 @keyframes cdAbre{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.12) rotate(-6deg)}100%{opacity:0;transform:translateY(-18px) scale(.85) rotate(4deg)}}
 
-/* "Cómo llegar": indicación activa según data-paso (0–3) y llegada (4) */
-.mp-pasos[data-paso="0"] li:nth-child(1),.mp-pasos[data-paso="1"] li:nth-child(2){background:#FBE3EC;color:#6B2440}
-.mp-pasos[data-paso="0"] li:nth-child(1) span,.mp-pasos[data-paso="1"] li:nth-child(2) span{background:#C2577F;color:#fff}
-.mp-pasos[data-paso="2"] .mp-llegaste{color:#8E2A55}
+/* "Cómo llegar": paso activo según data-paso (0–3) y llegada (4) */
+.mp-pasos[data-paso="0"] li:nth-child(1),.mp-pasos[data-paso="1"] li:nth-child(2),.mp-pasos[data-paso="2"] li:nth-child(3),.mp-pasos[data-paso="3"] li:nth-child(4){background:#FBE3EC;color:#6B2440}
+.mp-pasos[data-paso="0"] li:nth-child(1) > span:first-child,.mp-pasos[data-paso="1"] li:nth-child(2) > span:first-child,.mp-pasos[data-paso="2"] li:nth-child(3) > span:first-child,.mp-pasos[data-paso="3"] li:nth-child(4) > span:first-child{background:#C2577F;color:#fff}
+.mp-pasos[data-paso="4"] .mp-llegaste{color:#8E2A55}
 /* Celular (vea ANCHO_MOVIL en ConfirmarAsistencia): formulario más angosto, así se escala más grande; y las
    letras más chicas (etiquetas, campos) un poco más grandes todavía. */
 .xf-movil .xf-form{width:460px;margin-top:0!important}
