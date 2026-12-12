@@ -2707,6 +2707,8 @@ function Evento() {
           target='_blank'
           rel='noopener noreferrer'
           onClick={(e) => {
+            // Sin datos de «cómo llegar», el enlace abre Google Maps como siempre
+            if (!EVENTO.comoLlegar) return;
             e.preventDefault();
             setVerMapa(true);
           }}
@@ -2734,7 +2736,9 @@ function Evento() {
           </svg>
           <span className='mr-[-0.12em]'>Ubicación</span>
         </a>
-        {verMapa && <ModalUbicacion onCerrar={() => setVerMapa(false)} />}
+        {verMapa && EVENTO.comoLlegar && (
+          <ModalUbicacion onCerrar={() => setVerMapa(false)} datos={EVENTO.comoLlegar} />
+        )}
       </div>
     </section>
   );
